@@ -1,5 +1,5 @@
 import type { PersonaId } from './items';
-import { dayKey, type HouseProgress } from './play';
+import { addDays, dayKey, type HouseProgress } from './play';
 import type { DayKey, Mode, Play } from './types';
 
 /**
@@ -89,7 +89,51 @@ export type Garden = {
   fed: { day: DayKey; n: Record<string, number> };
   /** Bugün sevgi/su verilen saksı kimlikleri. */
   loved?: { day: DayKey; plotIds: string[] };
+  /** Uğur böceği hediyesi en son hangi gün toplandı. */
+  bug?: DayKey;
 };
+
+/** Süsler: işlevleri tek yerde (docs/bahce-sus-plani.md). Hepsi günlük tavanlı, puan vermez. */
+export const LOVE_PER_DAY = { base: 2, can: 5 } as const;
+/** Kış aylarında (Ara, Oca, Şub) sera: bahçe solmaz, büyüme +%10. */
+export const isWinter = (now = Date.now()) => [11, 0, 1].includes(new Date(now).getMonth());
+export const hasGlass = (P: Play, now = Date.now()) => P.owned.includes('sera') && isWinter(now);
+/** Bir günde kaç saksıya sevgi/su verilebilir: sulama kabı alınmışsa 5, yoksa 2. */
+export const loveLimit = (P: Play) => (P.owned.includes('sulama') ? LOVE_PER_DAY.can : LOVE_PER_DAY.base);
+export const lovedCount = (G: Garden, now = Date.now()) => (G.loved?.day === dayKey(now) ? (G.loved.plotIds ?? []).length : 0);
+export const loveLeft = (P: Play, now = Date.now()) => Math.max(0, loveLimit(P) - lovedCount(P.garden, now));
+
+/** Seriyle açılan ücretsiz süsler. Seri kopsa da görünür kalır diye `best` (en iyi seri) ile hesaplanır. */
+export const STREAK_DECOR = [
+  { id: 'cit', days: 7, emoji: '🪵', name: 'Çit' },
+  { id: 'kemer', days: 30, emoji: '🌹', name: 'Gül kemeri' },
+  { id: 'fener', days: 100, emoji: '🏮', name: 'Fener zinciri' },
+] as const;
+/** Yapılan günlerdeki en uzun ardışık seri. */
+export function bestStreak(days: DayKey[]) {
+  const sorted = [...new Set(days)].sort();
+  let best = 0;
+  let run = 0;
+  sorted.forEach((d, i) => {
+    run = i && addDays(sorted[i - 1], 1) === d ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+}
+export const streakDecor = (best: number) => STREAK_DECOR.filter(d => best >= d.days);
+
+/** Uğur böceği evi: günde bir kez büyüyen bir saksıya +1 büyüme. Başarılıysa çiçeği döner. */
+export function claimBug(play: Play, now = Date.now()): Flower | undefined {
+  const G = play.garden;
+  if (!play.owned.includes('ugurbocegi') || G.bug === dayKey(now)) return;
+  for (const plot of G.plots) {
+    const f = FLOWER[plot.flower];
+    if (!f || plot.bloomed || growth(play, plot, now) >= f.grow || plot.fert >= FERT_CAP(f)) continue;
+    plot.fert += 1;
+    G.bug = dayKey(now);
+    return f;
+  }
+}
 
 /** Saksının büyümesi: ekildikten sonraki işler (günde en fazla 3) + gübre (hedefin en fazla yarısı). */
 export function growth(P: Play, plot: Plot, now = Date.now()) {
@@ -104,6 +148,7 @@ export function growth(P: Play, plot: Plot, now = Date.now()) {
     g += Math.min(GROW_PER_DAY, n);
   }
   g += Math.min(plot.fert, Math.floor(f.grow / 2));
+  if (hasGlass(P, now)) g += Math.ceil(g * 0.1);
   return Math.min(f.grow, g);
 }
 
@@ -128,7 +173,7 @@ export function waterPlot(play: Play, id: string, now = Date.now()): Flower | un
   const plot = garden.plots.find(entry => entry.id === id);
   const flower = plot && FLOWER[plot.flower];
   if (!plot || !flower || growth(play, plot, now) >= flower.grow ||
-    isPlotLovedToday(garden, id, now) || plot.fert >= FERT_CAP(flower)) return;
+    isPlotLovedToday(garden, id, now) || loveLeft(play, now) <= 0 || plot.fert >= FERT_CAP(flower)) return;
 
   const today = dayKey(now);
   if (garden.loved?.day !== today) garden.loved = { day: today, plotIds: [] };

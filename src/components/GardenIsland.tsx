@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 
 import { tx } from '@/i18n/runtime';
@@ -85,9 +85,13 @@ type Props = {
   onDragChange: (active: boolean) => void;
   onWaterHint: () => void;
   waterFx: { id: string; count: number };
+  /** Bugün kaç saksıya daha sevgi verilebilir (sulama kabı süsü artırır). */
+  loveLeft: number;
+  /** Süsler: ada genişliği ölçülünce çizilir, ada koordinatlarında. */
+  renderDecor?: (width: number) => ReactNode;
 };
 
-export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim, onSelect, onEmpty, onWater, onDragChange, onWaterHint, waterFx }: Props) {
+export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim, onSelect, onEmpty, onWater, onDragChange, onWaterHint, waterFx, loveLeft, renderDecor }: Props) {
   const [width, setWidth] = useState(0);
   const reduceMotion = useReduceMotion();
   const [drag] = useState(() => new Animated.ValueXY());
@@ -96,17 +100,17 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
   const canY = width * 0.74 - 26;
   const bedSize = width * 0.19;
   const targetSize = Math.max(44, bedSize * 0.80);
-  const dropInfo = useRef({ canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width });
+  const dropInfo = useRef({ loveLeft, canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width });
   useEffect(() => {
-    dropInfo.current = { canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width };
-  }, [canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width]);
+    dropInfo.current = { loveLeft, canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width };
+  }, [loveLeft, canX, canY, garden, now, onDragChange, onWater, onWaterHint, plots, targetSize, width]);
   const wateringPan = useMemo(() => {
     const targetAt = (dx: number, dy: number) => {
-      const { canX, canY, garden, now, plots, targetSize, width } = dropInfo.current;
+      const { loveLeft, canX, canY, garden, now, plots, targetSize, width } = dropInfo.current;
       const index = SLOTS.findIndex(([x, y]) =>
         Math.hypot(canX + dx - x * width, canY + dy - (y - TOP_MARGIN) * width) <= targetSize / 2);
       const plot = plots[index];
-      return plot?.f && plot.g < plot.f.grow && plot.p.fert < FERT_CAP(plot.f) &&
+      return loveLeft > 0 && plot?.f && plot.g < plot.f.grow && plot.p.fert < FERT_CAP(plot.f) &&
         !isPlotLovedToday(garden, plot.p.id, now) ? plot.p.id : undefined;
     };
     const reset = () => {
@@ -182,6 +186,7 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
             />
           );
         })}
+        {width > 0 && renderDecor?.(width)}
         {width > 0 && (
           <Animated.View
             {...wateringPan.panHandlers}
@@ -189,6 +194,7 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
           >
             <Pressable testID="garden-watering-can" accessibilityRole="button" accessibilityLabel="Sulama kabı" onPress={onWaterHint} style={styles.canButton}>
               <Image source={waterCan} resizeMode="contain" style={styles.canArt} />
+              <Text style={styles.canCount}>{loveLeft}</Text>
             </Pressable>
           </Animated.View>
         )}
@@ -212,6 +218,7 @@ const styles = StyleSheet.create({
   dropTarget: { borderWidth: 2, borderColor: '#DFF7FF', backgroundColor: 'rgba(106,202,234,0.34)' },
   can: { position: 'absolute', width: 52, height: 52, zIndex: 3 },
   canButton: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  canCount: { position: 'absolute', right: -2, top: -4, minWidth: 18, paddingHorizontal: 4, borderRadius: 9, overflow: 'hidden', backgroundColor: '#78A1BB', color: '#FFFFFF', fontSize: 11, lineHeight: 18, textAlign: 'center' },
   canArt: { width: 48, height: 48 },
   extra: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14, backgroundColor: '#FFF6D9' },
   extraLabel: { color: '#283044' },

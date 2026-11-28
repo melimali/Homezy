@@ -124,10 +124,10 @@ export const ITEM: Record<string, Item | undefined> = Object.fromEntries(ITEMS.m
 
 /** Bahçe süsleri. Ucuzdan pahalıya. Sunucuda `play_items` (…_bahce.sql). */
 export const DECOR: Extra[] = [
-  { id: 'sulama', name: 'Sulama kabı', emoji: '🚿', price: 60, about: 'Bahçenin köşesinde minik bir sulama kabı.' },
-  { id: 'ugurbocegi', name: 'Uğur böceği evi', emoji: '🐞', price: 90, about: 'Uğur böcekleri çiçeklerin arasında dolaşır.' },
-  { id: 'hamak', name: "Moka'nın hamağı", emoji: '🪢', price: 120, about: 'Moka iki ağacın arasında dinlenir.' },
-  { id: 'sera', name: 'Sera camı', emoji: '🏡', price: 180, premium: true, about: 'Kışın da yeşil bahçe: saksıların üstünde cam bir çatı.' },
+  { id: 'sulama', name: 'Sulama kabı', emoji: '🚿', price: 60, about: 'Günde 5 saksıya sevgi verirsin (kapsız 2).' },
+  { id: 'ugurbocegi', name: 'Uğur böceği evi', emoji: '🐞', price: 90, about: 'Her gün bir hediye: dokun, bir saksıya +1 büyüme.' },
+  { id: 'hamak', name: "Moka'nın hamağı", emoji: '🪢', price: 120, about: 'Moka akşam hamakta uyur. Bahçe daha huzurlu.' },
+  { id: 'sera', name: 'Sera camı', emoji: '🏡', price: 180, premium: true, about: 'Kışın (Ara-Şub) çiçekler solmaz, büyüme +%10.' },
 ];
 
 /** Evin kişiliği: pencere ışığının rengi, süsler ve evin sözleri. Sıcak ücretsiz ve varsayılan. */

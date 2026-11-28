@@ -9,13 +9,14 @@ import { GardenGate } from '@/components/GardenGate';
 import { Glass } from '@/components/Glass';
 import { LofiPlayerModal } from '@/components/LofiPlayerModal';
 import { useToast } from '@/components/Toast';
+import { GardenDecor } from '@/components/GardenDecor';
 import { GardenIsland } from '@/components/GardenIsland';
 import { GardenScene, phaseOf } from '@/components/GardenScene';
 import { Breathe, Flutter, Shower, Sway } from '@/components/gardenFx';
-import { Appear, Burst, Float, Pulse, Squish } from '@/components/motion';
+import { Appear, Burst, Pulse, Squish } from '@/components/motion';
 import { BackLink, Btn, Card, EmptyMsg, Screen, Sheet, T } from '@/components/ui';
 import {
-  FERT_CAP, FERTS, FLOWER, FLOWERS, GROW_PER_DAY, PLOTS, fedToday, gardenRank, growth,
+  FERT_CAP, FERTS, bestStreak, claimBug, hasGlass, loveLeft, loveLimit, FLOWER, FLOWERS, GROW_PER_DAY, PLOTS, fedToday, gardenRank, growth,
   isPlotLovedToday, monthFlower, plantsWilted, stageOf, waterPlot, type Flower, type Plot,
 } from '@/domain/garden';
 import { DECOR, PERSONAS, type Extra } from '@/domain/items';
@@ -91,7 +92,10 @@ export default function Bahce() {
   const waterBed = (id: string) => {
     const result: { flower?: Flower } = {};
     update(draft => { result.flower = waterPlot(draft.play, id); });
-    if (!result.flower) return;
+    if (!result.flower) {
+      if (loveLeft(P, now) <= 0) toast(`Bugünlük sevgi bitti (${loveLimit(P)} saksı). Sulama kabı süsüyle 5 saksıya verirsin 🚿`);
+      return;
+    }
     sfx('party');
     setWaterFx(effect => ({ id, count: effect.count + 1 }));
     toast(`❤️ Moka ${result.flower.name} saksısına sevgi verdi! (+1 Büyüme)`);
@@ -108,7 +112,14 @@ export default function Bahce() {
   const phase = phaseOf(hour, sky);
 
   const progress = houseProgress(P.days, now, P.frozen);
-  const wilt = plantsWilted(progress);
+  const wilt = plantsWilted(progress) && !hasGlass(P, now);
+  const bugReady = P.owned.includes('ugurbocegi') && P.garden.bug !== dayKey(now);
+  const claimBugToday = () => {
+    const r: { flower?: Flower } = {};
+    update(draft => { r.flower = claimBug(draft.play, now); });
+    if (r.flower) { sfx('party'); toast(`🐞 Uğur böceği ${r.flower.name} saksısına +1 büyüme getirdi!`); }
+    else toast('Büyüyen saksı yok. Önce bir tohum ek 🌱');
+  };
   const grown = G.plots.map(p => ({ p, f: FLOWER[p.flower], g: growth(P, p, now) }));
 
   // Hedefe ulaşan saksı açar: bir kere kutlama.
@@ -126,7 +137,6 @@ export default function Bahce() {
 
   const anyBloom = grown.some(x => x.p.bloomed);
   const growing = grown.filter(x => x.f && !x.p.bloomed);
-  const hasHammock = P.owned.includes('hamak');
   const message = wilt && G.plots.length
     ? 'Çiçekler susadı. Bir iş yap, hemen canlanırlar 🥀'
     : anyBloom
@@ -195,6 +205,19 @@ export default function Bahce() {
               onWater={waterBed}
               onDragChange={setWatering}
               waterFx={waterFx}
+              loveLeft={loveLeft(P, now)}
+              renderDecor={width => (
+                <GardenDecor
+                  width={width}
+                  owned={P.owned}
+                  best={bestStreak(P.days)}
+                  night={phase === 'night'}
+                  glass={hasGlass(P, now)}
+                  bugReady={bugReady}
+                  onBug={claimBugToday}
+                  onTip={toast}
+                />
+              )}
               onWaterHint={() => toast('Sulama kabını bir yatağa sürükle.')}
             />
             <Pressable
@@ -211,11 +234,6 @@ export default function Bahce() {
                 accessibilityIgnoresInvertColors
               />
             </Pressable>
-          </View>
-          {P.owned.includes('sera') && <View pointerEvents="none" style={styles.glass} />}
-          <View style={styles.decor} pointerEvents="none">
-            {P.owned.includes('ugurbocegi') && <Float amp={3} dur={1700} delay={250}><Text style={styles.decorE}>🐞</Text></Float>}
-            {hasHammock && <Text style={styles.decorE}>🌴🪢🌴</Text>}
           </View>
           <Burst fire={fire} />
         </View>
@@ -595,7 +613,6 @@ const styles = StyleSheet.create({
   messageRoom: { minHeight: 84, flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, zIndex: 2 },
   bubble: { alignSelf: 'flex-start', maxWidth: '90%', padding: 10, borderRadius: 16 },
   bubbleT: { color: '#FFF9EA', fontFamily: fonts.bodyBold, lineHeight: 18 },
-  glass: { position: 'absolute', top: 8, right: 8, bottom: 8, left: 8, borderRadius: 25, borderWidth: 2, borderColor: 'rgba(231,250,248,0.55)' },
   islandStage: { position: 'relative', paddingBottom: 36 },
   tree: { position: 'absolute', right: 1, top: '24%', width: 66, height: 82 },
   bush: { position: 'absolute', left: 6, bottom: 28, width: 46, height: 33 },
@@ -614,8 +631,6 @@ const styles = StyleSheet.create({
   plotStage: { fontFamily: fonts.bodyBold, fontSize: 12 },
   bar: { height: 6, width: '70%', borderRadius: radius.pill, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: radius.pill },
-  decor: { position: 'absolute', right: 18, bottom: 23, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  decorE: { lineHeight: 31, fontSize: 24 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.tile, paddingVertical: 8, paddingHorizontal: 14 },
   rowT: { fontFamily: fonts.bodyBlack, fontSize: 15 },
   rowS: { fontFamily: fonts.bodyBold, fontSize: 12 },

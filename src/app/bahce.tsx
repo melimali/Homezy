@@ -11,7 +11,8 @@ import { GardenDecor } from '@/components/GardenDecor';
 import { GardenIsland } from '@/components/GardenIsland';
 import { GardenMoka, type GardenReaction } from '@/components/GardenMoka';
 import { GardenScene, phaseOf } from '@/components/GardenScene';
-import { Flutter, Shower, Sway } from '@/components/gardenFx';
+import Svg, { Ellipse as SEllipse } from 'react-native-svg';
+import { Shower, Sway, Wander } from '@/components/gardenFx';
 import { Appear, Burst, Pulse, useReduceMotion } from '@/components/motion';
 import { BackLink, Btn, Card, EmptyMsg, Screen, Sheet, T } from '@/components/ui';
 import {
@@ -153,6 +154,19 @@ export default function Bahce() {
 
   const rank = gardenRank(G.album);
   const albumTypesCount = FLOWERS.filter(f => G.album[f.id] > 0).length;
+  const nextGoal = [3, 6, 10, 14].find(n => n > albumTypesCount);
+  const butterflies = [
+    { top: '30%', left: '18%', color: '#F2A7C3' },
+    { top: '40%', left: '62%', color: '#FFD76A' },
+    { top: '25%', left: '70%', color: '#9CC8F0' },
+  ].slice(0, phase === 'night' || sky.kind !== 'clear' ? 0 : Math.min(3, Math.max(1, Math.ceil(blooms / 2)))) as { top: `${number}%`; left: `${number}%`; color: string }[];
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!line) return;
+    const timer = setTimeout(() => setLine(null), 6000);
+    return () => clearTimeout(timer);
+  }, [line]);
+  const mokaSays = (seed: number) => { sfx('coin'); setLine(tx(MOKA_LINES[seed % MOKA_LINES.length])); setMokaTalks(true); };
 
   const waterBed = (id: string) => {
     const at = Date.now();
@@ -291,6 +305,10 @@ export default function Bahce() {
           <T v="tiny" style={styles.scenePhase}>{PHASE_LABELS[phase]}</T>
           <T v="h1" accessibilityRole="header" style={styles.sceneTitle}>Moka&apos;nın bahçesi</T>
           <View style={styles.sceneStats}>
+            <View style={[styles.sceneTag, { flexDirection: 'column', alignItems: 'flex-start', gap: 4 }]}>
+              <T v="tiny" style={styles.sceneTagText}>{rank.title} · {albumTypesCount}{nextGoal ? ` / ${nextGoal}` : ''} {tx('çiçek türü')}</T>
+              {nextGoal && <View style={styles.rankBar}><View style={[styles.rankFill, { width: `${albumTypesCount / nextGoal * 100}%` }]} /></View>}
+            </View>
             <View style={styles.sceneTag}>
               <GardenIcon name="beds" color="#FFF0CA" size={16} />
               <T v="tiny" noTx style={styles.sceneTagText}>{fill('{}/{} yatak dolu', G.plots.length, maxPlots)}</T>
@@ -304,7 +322,9 @@ export default function Bahce() {
           </View>
         </View>
 
-        {phase !== 'night' && sky.kind === 'clear' && <Flutter emoji="🦋" top="29%" dur={12500} size={16} />}
+        {butterflies.map((b, i) => (
+          <Butterfly key={i} top={b.top} left={b.left} color={b.color} delay={i * 900} onTap={() => mokaSays(i + blooms)} />
+        ))}
         <View style={styles.islandStage}>
           {P.owned.includes('sera') && <View pointerEvents="none" style={styles.greenhouse}><GreenhouseArt /></View>}
           {P.owned.includes('ugurbocegi') && (
@@ -349,11 +369,11 @@ export default function Bahce() {
             pose={readyCount ? 'cheer' : wilt && G.plots.length ? 'sad' : phase === 'night' && !mokaTalks ? 'sleepy' : 'happy'}
             reaction={reaction}
             expanded={mokaTalks}
-            onPress={() => setMokaTalks(current => !current)}
+            onPress={() => mokaSays(Math.floor(Math.random() * MOKA_LINES.length))}
           />
           {(mokaTalks || activeWater || !!reaction) && (
             <View style={[styles.bubble, activeWater && styles.waterBubble]} pointerEvents="none">
-              <T v="small" noTx style={styles.bubbleT} accessibilityLiveRegion="polite">{message}</T>
+              <T v="small" noTx style={styles.bubbleT} accessibilityLiveRegion="polite">{line ?? message}</T>
             </View>
           )}
         </View>
@@ -786,7 +806,37 @@ function Album({ onSelect, onSeeds }: { onSelect: (f: Flower) => void; onSeeds: 
   );
 }
 
+const MOKA_LINES = [
+  'Bahçede çalışmak bana iyi geliyor 🌿',
+  'Her iş bir çiçeğe su demek 💧',
+  'Bak, kelebekler geldi! Çiçek açtıkça artarlar 🦋',
+  'Yarın da gelirsen yeni bir tohum ekeriz 🌱',
+  'En çok papatyayı seviyorum. Sen?',
+  'Albümü doldurursan yeni unvan alırız 📖',
+];
+
+/** Çizim kelebek: açan çiçek sayısı kadar bahçede dolaşır, dokununca Moka konuşur. */
+function Butterfly({ top, left, color, delay, onTap }: { top: `${number}%`; left: `${number}%`; color: string; delay: number; onTap: () => void }) {
+  return (
+    <Wander range={26} dur={4200 + delay} style={{ position: 'absolute', top, left, zIndex: 3 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tx('Kelebek')} hitSlop={12} onPress={onTap}>
+        <Sway deg={14} dur={500 + delay / 10}>
+          <Svg width={26} height={20} viewBox="0 0 26 20">
+            <SEllipse cx={8} cy={7} rx={7} ry={6} fill={color} />
+            <SEllipse cx={18} cy={7} rx={7} ry={6} fill={color} />
+            <SEllipse cx={9} cy={14} rx={5} ry={4} fill={color} fillOpacity={0.8} />
+            <SEllipse cx={17} cy={14} rx={5} ry={4} fill={color} fillOpacity={0.8} />
+            <SEllipse cx={13} cy={10} rx={1.3} ry={7} fill="#283044" />
+          </Svg>
+        </Sway>
+      </Pressable>
+    </Wander>
+  );
+}
+
 const styles = StyleSheet.create({
+  rankBar: { height: 5, width: 120, borderRadius: 3, backgroundColor: 'rgba(255,240,202,0.25)', overflow: 'hidden' },
+  rankFill: { height: '100%', borderRadius: 3, backgroundColor: '#9CCB7A' },
   hud: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   hudPill: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, borderWidth: 1 },
   bed: { backgroundColor: '#263C3A', borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(234,249,229,0.22)' },

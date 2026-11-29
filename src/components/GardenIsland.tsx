@@ -143,6 +143,9 @@ export function GardenIsland({ plots, capacity, selected, seedBed, waterMode, wi
   const canX = width - 35;
   const canY = width * 0.74 - 27;
   const bedSize = width * 0.19;
+  // Sade görünüm: dolu yataklar ve ekilecek ilk boş yatak çizilir.
+  const firstEmpty = plots.findIndex((p, i) => !p && i < capacity);
+  const shown = (index: number) => !!plots[index] || index === firstEmpty || index === seedBed;
   const targetSize = Math.max(48, bedSize * 0.80);
   const dropInfo = useRef({ canX, canY, onDragChange, onWater, plots, targetSize, width });
   useEffect(() => {
@@ -206,6 +209,7 @@ export function GardenIsland({ plots, capacity, selected, seedBed, waterMode, wi
             const x = u * width;
             const y = (v - TOP_MARGIN) * width;
             const locked = !plot && index >= capacity;
+            if (!shown(index)) return null;
             return (
               <View key={index} style={StyleSheet.absoluteFill}>
                 <Image source={plot?.watered ? wetBed : dryBed} style={[styles.absolute, {
@@ -227,6 +231,7 @@ export function GardenIsland({ plots, capacity, selected, seedBed, waterMode, wi
         {width > 0 && SLOTS.map(([u, v], index) => {
           const plot = plots[index];
           const locked = !plot && index >= capacity;
+          if (!shown(index)) return null;
           const active = plot ? selected === plot.p.id : seedBed === index;
           const watered = plot?.watered;
           const marked = (waterMode || dragging) && plot?.waterable;

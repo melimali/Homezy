@@ -82,6 +82,6 @@ export function GardenMoka({ fur, pose, reaction, expanded, onPress }: {
 const styles = StyleSheet.create({
   control: { width: 78, height: 78, justifyContent: 'center' },
   frame: { width: '100%', height: '100%' },
-  art: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  art: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   loadingArt: { opacity: 0 },
 });

@@ -35,8 +35,9 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
   const [breath] = useState(() => new Animated.Value(0));
   const [tilt] = useState(() => new Animated.Value(0));
   const [look] = useState(() => new Animated.Value(0));
+  const [idleLook] = useState(() => new Animated.Value(0));
   const [zs] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
-  const mouth = useSpeechMouth(run && talking);
+  const mouth = useSpeechMouth(talking && !thinking && !sleeping, run);
   const [wink] = useState(() => new Animated.Value(0));
   // Boşta yaşam: esneme, yudumlama, gerinme, etrafa bakma. `act` sürerken yüz geçici değişir.
   const [act, setAct] = useState<RoomAction | null>(null);
@@ -53,12 +54,12 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
   const [hearts] = useState(() => [0, 1, 2, 3, 4, 5].map(() => new Animated.Value(0)));
   const actionRef = useRef<{ name: RoomAction; priority: number; token: number; animation?: Animated.CompositeAnimation; timers?: ReturnType<typeof setTimeout>[] } | null>(null);
   const actionToken = useRef(0);
-  const base: RoomExpression = thinking && mood !== 'sad' && mood !== 'sleepy' ? 'thinking' : mood;
+  const base: RoomExpression = thinking && mood !== 'sad' && !sleeping ? 'thinking'
+    : engaged && !talking && (mood === 'content' || mood === 'happy') ? 'focused' : mood;
   const weatherMood: RoomExpression = weather === 'clear' ? 'wow'
     : weather === 'rain' || weather === 'storm' || weather === 'snow' || weather === 'fog' ? 'cozy'
       : 'curious';
-  const faceOv: RoomExpression | null = act === 'yawn' ? 'wow'
-    : act === 'coffee' ? coffeeMood ?? 'cheer'
+  const faceOv: RoomExpression | null = act === 'coffee' ? coffeeMood ?? 'cheer'
       : act === 'sip' ? 'cozy'
       : act === 'stretch' ? 'cheer'
         : act === 'giggle' ? 'tickled'
@@ -80,7 +81,7 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
   const [tailV] = useState(() => new Animated.Value(0));
 
   const startAction = useCallback((name: RoomAction) => {
-    if (!run || (name !== 'celebrate' && (talking || thinking || sleeping || mood === 'sad'))) return false;
+    if (!run || (name !== 'celebrate' && (talking || thinking || engaged || sleeping || mood === 'sad'))) return false;
     const priority = ACTION_PRIORITY[name];
     const current = actionRef.current;
     if (current && current.priority >= priority && !(name === 'giggle' && current.name === 'giggle')) return false;
@@ -90,10 +91,10 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
     const token = ++actionToken.current;
     setAct(name);
     setCoffeeMood(name === 'coffee' ? 'cheer' : null);
-    const T = (v: Animated.Value, to: number, ms: number, easing = sine) => Animated.timing(v, { toValue: to, duration: ms, easing, useNativeDriver: true });
+    const T = (v: Animated.Value, to: number, ms: number, easing = sine) => Animated.timing(v, { toValue: to, duration: ms, easing, useNativeDriver: true, isInteraction: false });
     let animation: Animated.CompositeAnimation;
     if (name === 'yawn') {
-      animation = Animated.sequence([T(stretch, 1, 1050), Animated.delay(650), T(stretch, 0, 700)]);
+      animation = Animated.sequence([T(stretch, 1, 730), Animated.delay(310), T(stretch, 0, 560)]);
     } else if (name === 'sip') {
       animation = Animated.sequence([T(sip, 1, 500), Animated.delay(500), T(sip, 0, 460), Animated.delay(320), T(sip, 0.65, 380), Animated.delay(250), T(sip, 0, 460)]);
     } else if (name === 'stretch') {
@@ -143,6 +144,9 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       const heartsUp = Animated.stagger(90, hearts.map(h => Animated.timing(h, { toValue: 1, duration: 1050, easing: Easing.out(Easing.quad), useNativeDriver: true })));
       animation = Animated.parallel([hops, heartsUp]);
     }
+    if (name !== 'weather' && name !== 'around' && name !== 'shy' && name !== 'coffee') {
+      animation = Animated.parallel([T(look, 0, 180), animation]);
+    }
     const timers = name === 'coffee' ? [
       setTimeout(() => { if (actionRef.current?.token === token) setCoffeeMood('cozy'); }, 520),
       setTimeout(() => { if (actionRef.current?.token === token) setCoffeeMood('content'); }, 1540),
@@ -157,10 +161,11 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       [stretch, sip, giggle, wingCover, shake, jump, ...hearts].forEach(v => v.setValue(0));
     });
     return true;
-  }, [run, talking, thinking, sleeping, mood, stretch, sip, giggle, wingCover, shake, jump, hearts, look]);
+  }, [run, talking, thinking, engaged, sleeping, mood, stretch, sip, giggle, wingCover, shake, jump, hearts, look]);
 
   // Cut gestures short when motion is reduced or Moka falls asleep; never leave a pose stuck.
   useEffect(() => {
+    if (!run) look.setValue(0);
     const current = actionRef.current;
     if (!current || (run && (current.name === 'celebrate' || (!talking && !thinking && !engaged && !sleeping && mood !== 'sad')))) return;
     current.animation?.stop();
@@ -169,13 +174,17 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
     setAct(null);
     setCoffeeMood(null);
     [stretch, sip, giggle, wingCover, shake, jump, ...hearts].forEach(v => v.setValue(0));
-  }, [run, talking, thinking, engaged, sleeping, mood, stretch, sip, giggle, wingCover, shake, jump, hearts]);
+    if (run) {
+      Animated.timing(look, { toValue: 0, duration: 180, easing: sine, useNativeDriver: true, isInteraction: false }).start();
+    }
+  }, [run, talking, thinking, engaged, sleeping, mood, stretch, sip, giggle, wingCover, shake, jump, hearts, look]);
 
   useEffect(() => () => {
     actionRef.current?.animation?.stop();
     actionRef.current?.timers?.forEach(clearTimeout);
     actionRef.current = null;
-  }, []);
+    look.stopAnimation();
+  }, [look]);
 
   const lastTaps = useRef(taps);
   const tapTimes = useRef<number[]>([]);
@@ -225,27 +234,32 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
     const an = [lp(wingV, 2600), lp(tailV, 1500)];
     an.forEach(x => x.start());
     const tm = setTimeout(() => { const l = lp(lag, 3100); l.start(); an.push(l); }, 170);
-    return () => { clearTimeout(tm); an.forEach(x => x.stop()); };
+    return () => {
+      clearTimeout(tm);
+      an.forEach(x => x.stop());
+      [wingV, tailV, lag].forEach(v => v.setValue(0));
+    };
   }, [run, lag, wingV, tailV]);
 
-  // Göz kırpma: düzensiz aralık; hızlı, yavaş ya da çift. Konuşurken, uykuda ve sevinçte kırpmaz.
+  // Göz kırpma konuşurken de sürer. Gözleri kısan hareketler kendi zamanlamasını kullanır.
+  const blinkAllowed = run && !sleeping && act !== 'yawn' && act !== 'giggle' && act !== 'sip' && act !== 'coffee';
   useEffect(() => {
-    if (!run || talking || shown === 'sleepy' || shown === 'cheer' || shown === 'proud') return;
+    if (!blinkAllowed) return;
     let t: ReturnType<typeof setTimeout>;
     let dead = false;
     let gesture: Animated.CompositeAnimation | undefined;
     const blink = (slow: boolean) => Animated.sequence([
-      Animated.timing(wink, { toValue: 1, duration: slow ? 170 : 115, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-      Animated.delay(slow ? 150 : 90),
-      Animated.timing(wink, { toValue: 0, duration: slow ? 260 : 190, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(wink, { toValue: 1, duration: slow ? 130 : 72, easing: Easing.in(Easing.quad), useNativeDriver: true, isInteraction: false }),
+      Animated.delay(slow ? 75 : 34),
+      Animated.timing(wink, { toValue: 0, duration: slow ? 190 : 118, easing: Easing.out(Easing.quad), useNativeDriver: true, isInteraction: false }),
     ]);
     const next = () => {
       if (dead) return;
       const r = Math.random();
       t = setTimeout(() => {
-        gesture = r < 0.18 ? Animated.sequence([blink(false), Animated.delay(110), blink(false)]) : blink(r > 0.85);
+        gesture = r < 0.12 ? Animated.sequence([blink(false), Animated.delay(100), blink(false)]) : blink(r > 0.86);
         gesture.start(({ finished }) => { if (finished) next(); });
-      }, 2500 + Math.random() * 4600);
+      }, 2300 + Math.random() * 3700);
     };
     next();
     return () => {
@@ -254,7 +268,7 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       gesture?.stop();
       wink.setValue(0);
     };
-  }, [run, talking, shown, wink]);
+  }, [blinkAllowed, wink]);
 
   // Quiet idle gestures: one at a time, with longer pauses between them.
   useEffect(() => {
@@ -286,14 +300,16 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       Animated.timing(drift, { toValue: 0, duration: 7600, easing: sine, useNativeDriver: true }),
     ]));
     a.start();
-    return () => a.stop();
+    return () => { a.stop(); drift.setValue(0.5); };
   }, [run, drift]);
 
   // Uykuda yavaş baş sallama (uyuklama).
   useEffect(() => {
-    if (!run || !sleeping) {
-      Animated.spring(nod, { toValue: 0, friction: 8, tension: 40, useNativeDriver: true }).start();
-      return;
+    if (!run) { nod.setValue(0); return; }
+    if (!sleeping) {
+      const settle = Animated.spring(nod, { toValue: 0, friction: 8, tension: 40, useNativeDriver: true, isInteraction: false });
+      settle.start();
+      return () => settle.stop();
     }
     const a = Animated.loop(Animated.sequence([
       Animated.timing(nod, { toValue: 1, duration: 3600, easing: sine, useNativeDriver: true }),
@@ -311,9 +327,15 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
   useEffect(() => {
     const was = prevShown.current;
     prevShown.current = shown;
-    if (!run || was === shown || act || (shown !== 'cheer' && shown !== 'wow' && shown !== 'happy' && shown !== 'proud' && shown !== 'playful' && shown !== 'tickled')) return;
-    pop.setValue(1);
-    Animated.spring(pop, { toValue: 0, friction: 3, tension: 120, useNativeDriver: true }).start();
+    if (!run) { pop.setValue(0); return; }
+    const excited = was !== shown && !act && (shown === 'cheer' || shown === 'wow' || shown === 'proud' || shown === 'playful');
+    const settle = Animated.spring(pop, { toValue: 0, friction: 7, tension: 120, useNativeDriver: true, isInteraction: false });
+    const lift = excited ? Animated.sequence([
+      Animated.timing(pop, { toValue: shown === 'cheer' || shown === 'wow' ? 0.85 : 0.48, duration: 115, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false }),
+      settle,
+    ]) : settle;
+    lift.start();
+    return () => lift.stop();
   }, [shown, run, act, pop]);
 
   // Completion uses the same locked action path as other one-shots.
@@ -329,28 +351,38 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
   useEffect(() => { sleepRef.current = sleeping; }, [sleeping]);
   useEffect(() => {
     if (!run) return;
+    let animation: Animated.CompositeAnimation;
     let dead = false;
     const cycle = () => {
       if (dead) return;
       const base = sleepRef.current ? 2600 : 1900;
       const sigh = !sleepRef.current && Math.random() < 0.12;
       const inMs = base * (0.85 + Math.random() * 0.3) * (sigh ? 1.4 : 1);
-      Animated.sequence([
-        Animated.timing(breath, { toValue: sigh ? 1.35 : 1, duration: inMs, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(breath, { toValue: 0, duration: inMs * (sigh ? 1.3 : 1.05), easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ]).start(cycle);
+      animation = Animated.sequence([
+        Animated.timing(breath, { toValue: sigh ? 1.2 : 1, duration: inMs, easing: sine, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(breath, { toValue: 0, duration: inMs * (sigh ? 1.3 : 1.05), easing: sine, useNativeDriver: true, isInteraction: false }),
+      ]);
+      animation.start(({ finished }) => { if (finished) cycle(); });
     };
     cycle();
     return () => {
       dead = true;
-      breath.stopAnimation();
+      animation.stop();
+      breath.setValue(0);
     };
   }, [run, breath]);
 
   // Boşta küçük baş çevirmeleri: 4-9 sn'de bir birkaç derece eğilir, yaylanarak geri gelir. Uykuda ve konuşurken durur.
   useEffect(() => {
-    if (act) return;
-    if (!run || talking || thinking || sleeping) { look.setValue(0); return; }
+    if (!run) { idleLook.setValue(0); return; }
+    const slide = (toValue: number, duration: number) => Animated.timing(idleLook, {
+      toValue, duration, easing: sine, useNativeDriver: true, isInteraction: false,
+    });
+    if (act || talking || thinking || engaged || sleeping || mood === 'sad') {
+      const settle = slide(0, 170);
+      settle.start();
+      return () => settle.stop();
+    }
     let current: Animated.CompositeAnimation | undefined;
     let dead = false;
     let t: ReturnType<typeof setTimeout>;
@@ -359,9 +391,7 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       t = setTimeout(() => {
         const to = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.5);
         current = Animated.sequence([
-          Animated.spring(look, { toValue: to, friction: 7, tension: 40, useNativeDriver: true }),
-          Animated.delay(900 + Math.random() * 1600),
-          Animated.spring(look, { toValue: 0, friction: 6, tension: 35, useNativeDriver: true }),
+          slide(to, 210), Animated.delay(560 + Math.random() * 900), slide(0, 290),
         ]);
         current.start(({ finished }) => { if (finished) next(); });
       }, 4000 + Math.random() * 5000);
@@ -372,15 +402,17 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       clearTimeout(t);
       current?.stop();
     };
-  }, [run, talking, thinking, sleeping, act, look]);
+  }, [run, talking, thinking, engaged, sleeping, mood, act, idleLook]);
 
   // Düşünürken baş yana eğilir; şaşkınken diğer yana kısa eğilme.
   useEffect(() => {
-    const to = thinking ? 1 : shown === 'wow' ? -0.6 : shown === 'curious' ? -0.25 : 0;
-    const a = Animated.spring(tilt, { toValue: run ? to : 0, friction: 6, tension: 60, useNativeDriver: true });
+    if (!run) { tilt.setValue(0); return; }
+    const to = shown === 'thinking' ? 0.85 : shown === 'wow' ? -0.6 : shown === 'curious' ? -0.45
+      : shown === 'playful' ? 0.36 : shown === 'sad' || shown === 'shy' ? 0.24 : 0;
+    const a = Animated.spring(tilt, { toValue: to, friction: 8, tension: 70, useNativeDriver: true, isInteraction: false });
     a.start();
     return () => a.stop();
-  }, [thinking, shown, run, tilt]);
+  }, [shown, run, tilt]);
 
   // Uykuda süzülen z'ler.
   useEffect(() => {
@@ -391,7 +423,7 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
       Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }),
     ])));
     anims.forEach(a => a.start());
-    return () => anims.forEach(a => a.stop());
+    return () => { anims.forEach(a => a.stop()); zs.forEach(v => v.setValue(0)); };
   }, [run, sleeping, zs]);
 
   // Alttan sabit esneme: ölçek merkezden olduğu için yükseklik farkının yarısı kadar aşağı kaydırılır.
@@ -415,15 +447,20 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
     pop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.025] }),
   )));
   // Dönüş birimi: 1 birim = 4°. Baş eğme + bakış + uyuklama + ağırlık kayması + yudumlama.
-  const units = Animated.add(Animated.add(tilt, Animated.multiply(look, 0.3)), Animated.add(
+  const headLook = Animated.add(look, Animated.multiply(idleLook, 0.46));
+  const units = Animated.add(Animated.add(tilt, Animated.multiply(headLook, 0.3)), Animated.add(
     Animated.add(nod.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }), drift.interpolate({ inputRange: [0, 1], outputRange: [-0.12, 0.12] })),
     Animated.add(sip.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }), Animated.add(shake.interpolate({ inputRange: [-1, 1], outputRange: [-0.35, 0.35] }), stretch.interpolate({ inputRange: [0, 1], outputRange: [0, -0.3] }))),
   ));
   const rot = units.interpolate({ inputRange: [-3, 3], outputRange: ['-12deg', '12deg'] });
   const lx = Animated.add(
-    look.interpolate({ inputRange: [-1, 1], outputRange: [-size * 0.012, size * 0.012] }),
+    headLook.interpolate({ inputRange: [-1, 1], outputRange: [-size * 0.012, size * 0.012] }),
     Animated.add(drift.interpolate({ inputRange: [0, 1], outputRange: [-size * 0.004, size * 0.004] }), shake.interpolate({ inputRange: [-1, 1], outputRange: [-size * 0.006, size * 0.006] })),
   );
+  const yawning = act === 'yawn';
+  const faceMouth = yawning ? Animated.multiply(stretch, 0.94) : act === 'giggle' ? Animated.multiply(giggle, 0.68)
+    : act === 'coffee' || act === 'sip' ? Animated.multiply(sip, 0.1) : mouth;
+  const squint = yawning ? stretch : act === 'giggle' ? giggle : act === 'coffee' || act === 'sip' ? Animated.multiply(sip, 0.72) : undefined;
   const HEART = ['💖', '✨', '💛', '⭐', '💖', '🎉'];
   return (
     <View style={{ width: size, height: size }} pointerEvents="none">
@@ -432,8 +469,8 @@ export function RoomMoka({ size, fur, mood, talking, thinking, celebrate = 0, we
           size={size} fur={fur} worn={worn} expression={shown} wingCover={wingCover}
           sway={Animated.multiply(units.interpolate({ inputRange: [-3, 3], outputRange: [-1, 1] }), 0.4)} lag={lag}
           wing={wingV} tail={tailV}
-          blink={wink.interpolate({ inputRange: [0, 1], outputRange: [1, 0.07] })}
-          look={look} mouth={act === 'yawn' ? Animated.multiply(stretch, 0.65) : act === 'giggle' ? Animated.multiply(giggle, 0.32) : act === 'coffee' ? Animated.multiply(sip, 0.12) : mouth} breath={breath} sleeping={sleeping}
+          blink={wink.interpolate({ inputRange: [0, 1], outputRange: [1, 0.035] })}
+          look={Animated.add(look, idleLook)} mouth={faceMouth} squint={squint} yawning={yawning} breath={breath} sleeping={sleeping}
         />
       </Animated.View>
       {hearts.map((h, i) => (

@@ -3,7 +3,7 @@ import { Animated, Easing, Image, View, type ImageSourcePropType } from 'react-n
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Image as Artwork, Path } from 'react-native-svg';
 
 import { WORN_CLOTHES } from '@/constants/wornClothes';
-import { ROOM_FACE_PRESETS, type RoomExpression, type RoomFaceAccent, type RoomFacePreset } from '@/constants/room-expression';
+import { ROOM_FACE_PRESETS, ROOM_YAWN_FACE, type RoomExpression, type RoomFaceAccent, type RoomFacePreset } from '@/constants/room-expression';
 import { HeldItemModel, HOLDS } from './MokaHeldItem';
 import { useReduceMotion } from '@/components/motion';
 import { COSMETIC_IMG } from '@/constants/kozmetik-img';
@@ -80,7 +80,7 @@ const Layer = ({ src, s }: { src: ImageSourcePropType; s: number }) => <Image so
 
 type Val = Animated.Value | Animated.AnimatedInterpolation<number>;
 /** Hem Animated.Value hem interpolation/çarpım ile çalışır (hepsinde `interpolate` var). */
-const ip = <T extends number | string>(v: Val, inputRange: number[], outputRange: T[]) => (v as Animated.Value).interpolate({ inputRange, outputRange: outputRange as never }) as Animated.AnimatedInterpolation<T>;
+const ip = <T extends number | string>(v: Val, inputRange: number[], outputRange: T[], extrapolate: 'extend' | 'clamp' = 'extend') => (v as Animated.Value).interpolate({ inputRange, outputRange: outputRange as never, extrapolate }) as Animated.AnimatedInterpolation<T>;
 const deg = (v: Val, a: number) => ip(v, [-1, 1], [`${-a}deg`, `${a}deg`]);
 
 function cosmeticSeed(id: string) {
@@ -176,7 +176,10 @@ function FittedArtwork({ src, size, crown = false, contour }: {
 function FaceAccent({ accent, size, opacity }: { accent?: RoomFaceAccent; size: number; opacity: Animated.Value }) {
   if (!accent || accent === 'blush') return null;
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, opacity }}>
+    <Animated.View pointerEvents="none" style={{
+      position: 'absolute', width: size, height: size, opacity,
+      transform: [{ translateY: ip(opacity, [0, 1], [(accent === 'tear' || accent === 'sweat' ? -6 : 5) * size / 512, 0]) }],
+    }}>
       <Svg width={size} height={size} viewBox="0 0 512 512">
         {accent === 'sparkle' && <>
           <Path d="M0 -8L2 -2L8 0L2 2L0 8L-2 2L-8 0L-2 -2Z" transform="translate(145 111) scale(.72)" fill="#F7D47B" stroke="#9A7045" strokeWidth={1.2} />
@@ -200,15 +203,18 @@ function FaceAccent({ accent, size, opacity }: { accent?: RoomFaceAccent; size: 
   );
 }
 // Kaynak katmanlar 512 × 512. İki gözün merkezleri farklı yükseklikte.
-const EYE_CENTERS = [{ x: 207, y: 155 }, { x: 324, y: 138 }];
+const EYES = [
+  { x: 207, y: 155, contour: 'M203 129C216 125 226 135 230 147C235 162 227 177 214 177C200 179 186 174 183 162C179 149 190 133 203 129Z' },
+  { x: 324, y: 138, contour: 'M313 115C325 110 337 121 341 133C347 146 342 156 332 160C319 165 308 157 304 144C301 132 305 119 313 115Z' },
+];
 const BEAK_HINGE = { x: 298 * W / 512, y: 166 * W / 512 };
 
-function AnimatedBrow({ size, side, brow }: { size: number; side: 'left' | 'right'; brow: Animated.Value }) {
+function AnimatedBrow({ size, side, brow }: { size: number; side: 'left' | 'right'; brow: Val }) {
   const unit = size / 512;
   const left = side === 'left';
-  const rotation = ip(brow, [-1, 1], left ? ['13deg', '-13deg'] : ['-13deg', '13deg']);
-  const offsetY = ip(brow, [-1, 1], [2 * unit, -2 * unit]);
-  const opacity = ip(brow, [-1, -0.02, 0.02, 1], [0.82, 0, 0, 0.82]);
+  const rotation = ip(brow, [-1, 0, 1], left ? ['5deg', '0deg', '-18deg'] : ['-5deg', '0deg', '18deg'], 'clamp');
+  const offsetY = ip(brow, [-1, 0, 1], [-8 * unit, 0, 2 * unit], 'clamp');
+  const opacity = ip(brow, [-1, -0.04, 0.04, 1], [0.9, 0, 0, 0.9], 'clamp');
   return (
     <Animated.View pointerEvents="none" style={{
       position: 'absolute', left: (left ? 183 : 299) * unit, top: (left ? 108 : 92) * unit,
@@ -216,49 +222,54 @@ function AnimatedBrow({ size, side, brow }: { size: number; side: 'left' | 'righ
       transform: [{ translateY: offsetY }, { rotate: rotation }],
     }}>
       <Svg width={48 * unit} height={18 * unit} viewBox="0 0 48 18">
-        <Path d="M1 11Q24 1 47 10" fill="none" stroke="#56392E" strokeWidth={3.2} strokeLinecap="round" />
+        <Path d="M5 12Q23 2 42 10" fill="none" stroke="#56392E" strokeWidth={3.5} strokeLinecap="round" />
       </Svg>
     </Animated.View>
   );
 }
 
-function RigFace({ size, eyes, beak, blink, look, mouth, sleeping, preset, reduceMotion, active }: {
+function RigFace({ size, eyes, beak, blink, look, mouth, squint, sleeping, preset, reduceMotion, active }: {
   size: number; eyes: ImageSourcePropType; beak: ImageSourcePropType;
-  blink: Val; look: Val; mouth: Val; sleeping: boolean; preset?: RoomFacePreset; reduceMotion: boolean; active: boolean;
+  blink: Val; look: Val; mouth: Val; squint?: Val; sleeping: boolean; preset?: RoomFacePreset; reduceMotion: boolean; active: boolean;
 }) {
   const unit = size / 512;
+  const eyeClip = useId().replace(/[^a-zA-Z0-9]/g, '');
   const [eyeOpen] = useState(() => new Animated.Value(preset?.eyeOpen ?? 1));
+  const [eyeAsymmetry] = useState(() => new Animated.Value(preset?.eyeAsymmetry ?? 0));
   const [gazeBase] = useState(() => new Animated.Value(preset?.gaze ?? 0));
-  const [gazeSpan] = useState(() => new Animated.Value(preset ? 0.18 : 1));
+  const [gazeY] = useState(() => new Animated.Value(preset?.gazeY ?? 0));
   const [brow] = useState(() => new Animated.Value(preset?.brow ?? 0));
+  const [browAsymmetry] = useState(() => new Animated.Value(preset?.browAsymmetry ?? 0));
   const [cheek] = useState(() => new Animated.Value(preset?.cheek ?? 0));
+  const [smile] = useState(() => new Animated.Value(preset?.smile ?? 0));
   const [beakOpen] = useState(() => new Animated.Value(preset?.beakOpen ?? 0));
-  const [beakRange] = useState(() => new Animated.Value(preset ? Math.min(0.78, 1 - preset.beakOpen) : 1));
   useEffect(() => {
-    const target = preset;
-    const values: [Animated.Value, number][] = [
-      [eyeOpen, target?.eyeOpen ?? 1],
-      [gazeBase, target?.gaze ?? 0],
-      [gazeSpan, target ? 0.18 : 1],
-      [brow, target?.brow ?? 0],
-      [cheek, target?.cheek ?? 0],
-      [beakOpen, target?.beakOpen ?? 0],
-      [beakRange, target ? Math.min(0.78, 1 - target.beakOpen) : 1],
+    const eyeDuration = preset === ROOM_FACE_PRESETS.sleepy ? 420 : 190;
+    const values: [Animated.Value, number, number][] = [
+      [gazeBase, preset?.gaze ?? 0, 135],
+      [gazeY, preset?.gazeY ?? 0, 150],
+      [eyeOpen, preset?.eyeOpen ?? 1, eyeDuration],
+      [eyeAsymmetry, preset?.eyeAsymmetry ?? 0, eyeDuration],
+      [brow, preset?.brow ?? 0, 220],
+      [browAsymmetry, preset?.browAsymmetry ?? 0, 220],
+      [beakOpen, preset?.beakOpen ?? 0, 220],
+      [smile, preset?.smile ?? 0, 250],
+      [cheek, preset?.cheek ?? 0, 320],
     ];
-    values.forEach(([value, to]) => value.stopAnimation());
     if (reduceMotion || !active) {
       values.forEach(([value, to]) => value.setValue(to));
       return;
     }
-    const transition = Animated.parallel(values.map(([value, to]) => Animated.timing(value, {
-      toValue: to, duration: 180, easing: sine, useNativeDriver: true, isInteraction: false,
+    const transition = Animated.parallel(values.map(([value, toValue, duration]) => Animated.timing(value, {
+      toValue, duration, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false,
     })));
     transition.start();
     return () => transition.stop();
-  }, [active, preset, reduceMotion, eyeOpen, gazeBase, gazeSpan, brow, cheek, beakOpen, beakRange]);
-  const expressionEye = Animated.multiply(blink, eyeOpen);
-  const gaze = ip(Animated.add(gazeBase, Animated.multiply(look, gazeSpan)), [-1, 1], [-3 * unit, 3 * unit]);
-  const expressionMouth = Animated.add(beakOpen, Animated.multiply(mouth, beakRange));
+  }, [active, preset, reduceMotion, eyeOpen, eyeAsymmetry, gazeBase, gazeY, brow, browAsymmetry, cheek, smile, beakOpen]);
+  const gaze = ip(Animated.add(gazeBase, Animated.multiply(look, 0.64)), [-1, 1], [-6 * unit, 6 * unit], 'clamp');
+  const glanceY = ip(gazeY, [-1, 1], [-5 * unit, 5 * unit], 'clamp');
+  const lidMotion = squint ? Animated.multiply(blink, ip(squint, [0, 1], [1, 0.08], 'clamp')) : blink;
+  const expressionMouth = Animated.add(beakOpen, Animated.multiply(mouth, ip(beakOpen, [0, 1], [1, 0], 'clamp')));
   const accent = preset?.accent === 'blush' ? undefined : preset?.accent;
   const [shownAccent, setShownAccent] = useState(accent);
   const shownAccentRef = useRef(accent);
@@ -271,7 +282,15 @@ function RigFace({ size, eyes, beak, blink, look, mouth, sleeping, preset, reduc
       const sync = setTimeout(() => setShownAccent(accent), 0);
       return () => clearTimeout(sync);
     }
-    if (shownAccentRef.current === accent) return;
+    if (shownAccentRef.current === accent || !shownAccentRef.current) {
+      shownAccentRef.current = accent;
+      const sync = setTimeout(() => setShownAccent(accent), 0);
+      const fade = Animated.timing(accentOpacity, {
+        toValue: accent ? 1 : 0, duration: 140, easing: sine, useNativeDriver: true, isInteraction: false,
+      });
+      fade.start();
+      return () => { clearTimeout(sync); fade.stop(); };
+    }
     let fade: Animated.CompositeAnimation | undefined = Animated.timing(accentOpacity, {
       toValue: 0, duration: 80, easing: sine, useNativeDriver: true, isInteraction: false,
     });
@@ -290,46 +309,59 @@ function RigFace({ size, eyes, beak, blink, look, mouth, sleeping, preset, reduc
   }, [accent, accentOpacity, reduceMotion, active]);
   const displayAccent = reduceMotion || !active ? accent : shownAccent;
 
-  const visibility = (value: Val, range: number[], opacity: number[]) =>
-    (value as Animated.Value).interpolate({ inputRange: range, outputRange: opacity, extrapolate: 'clamp' });
-  const eyesVisible = visibility(blink, [0.17, 0.21], [0, 1]);
-  const lidsVisible = visibility(blink, [0.17, 0.21], [1, 0]);
-  const jawVisible = visibility(expressionMouth, [0, 0.14], [0, 1]);
-  const closedLid = sleeping
-    ? 'M-20 -2 C-12 6 7 9 18 -3 C14 9 -9 15 -20 1 Q-22 -4 -20 -2Z'
-    : 'M-20 3 C-14 -9 4 -14 18 -4 Q20 -1 17 -2 C3 -8 -10 -5 -18 5 Q-21 7 -20 3Z';
+  const jawVisible = ip(expressionMouth, [0.08, 0.3], [0, 1], 'clamp');
+  const lidCurve = ip(smile, [0, 0.4, 1], [1, 0.55, -1], 'clamp');
 
   return (
     <>
-      {EYE_CENTERS.map(({ x, y }) => (
-        <Animated.View key={x} pointerEvents="none" style={{
-          position: 'absolute', left: (x - 66) * unit, top: (y - 60) * unit,
-          width: 132 * unit, height: 120 * unit, overflow: 'hidden',
-          opacity: eyesVisible, transform: [{ translateX: gaze }, { scaleY: expressionEye }],
-        }}>
-          <Image source={eyes} resizeMode="contain" fadeDuration={0} style={{
-            position: 'absolute', left: (66 - x) * unit, top: (60 - y) * unit, width: size, height: size,
-          }} />
-        </Animated.View>
-      ))}
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, opacity: ip(cheek, [0, 1], [0, 0.34]) }}>
+      {EYES.map(({ x, y, contour }, i) => {
+        const clip = `moka-eye-${eyeClip}-${i}`;
+        const aperture = Animated.multiply(lidMotion, Animated.add(eyeOpen, Animated.multiply(eyeAsymmetry, i === 0 ? 1 : -1)));
+        const eyesVisible = ip(aperture, [0.14, 0.27], [0, 1], 'clamp');
+        const lidsVisible = ip(aperture, [0.12, 0.24], [1, 0], 'clamp');
+        const eyeY = Animated.add(Animated.multiply(glanceY, eyesVisible), ip(aperture, [0.16, 1], [5 * unit, 0], 'clamp'));
+        return (
+          <View key={x} pointerEvents="none" style={{ position: 'absolute', left: (x - 56) * unit, top: (y - 48) * unit, width: 112 * unit, height: 96 * unit }}>
+            <Animated.View style={{
+              width: 112 * unit, height: 96 * unit, opacity: eyesVisible,
+              transform: [{ translateX: Animated.multiply(gaze, eyesVisible) }, { translateY: eyeY }, { scaleY: ip(aperture, [0.14, 1.24], [0.14, 1.24], 'clamp') }],
+            }}>
+              <Svg width={112 * unit} height={96 * unit} viewBox={`${x - 56} ${y - 48} 112 96`}>
+                <Defs><ClipPath id={clip}><Path d={contour} /></ClipPath></Defs>
+                <G clipPath={`url(#${clip})`}><Artwork href={eyes} width={512} height={512} /></G>
+              </Svg>
+            </Animated.View>
+            <Animated.View style={{
+              position: 'absolute', left: 31 * unit, top: 42 * unit, opacity: lidsVisible,
+              transform: [{ rotate: i === 0 ? '-5deg' : '-9deg' }],
+            }}>
+              <Animated.View style={{ transform: [{ scaleY: preset ? lidCurve : sleeping ? 1 : -1 }] }}>
+                <Svg width={50 * unit} height={24 * unit} viewBox="0 0 50 24">
+                  <Path d="M4 9C13 17 34 18 46 8" fill="none" stroke="#4A3025" strokeWidth={3.9} strokeLinecap="round" />
+                </Svg>
+              </Animated.View>
+            </Animated.View>
+          </View>
+        );
+      })}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, opacity: ip(cheek, [0, 1], [0, 0.42]) }}>
         <Svg width={size} height={size} viewBox="0 0 512 512">
           <Ellipse cx={190} cy={185} rx={15} ry={6} fill="#E99691" />
           <Ellipse cx={338} cy={168} rx={14} ry={5.5} fill="#E99691" />
         </Svg>
       </Animated.View>
-      <AnimatedBrow size={size} side="left" brow={brow} />
-      <AnimatedBrow size={size} side="right" brow={brow} />
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: size, height: size, opacity: lidsVisible }}>
-        <Svg width={size} height={size} viewBox="0 0 512 512">
-          <Ellipse cx={189} cy={177} rx={12} ry={4.5} fill="#DC9781" opacity={0.32} />
-          <Ellipse cx={337} cy={160} rx={11} ry={4.3} fill="#DC9781" opacity={0.32} />
-          {EYE_CENTERS.map(({ x, y }) => (
-            <Path key={x} d={closedLid} translateX={x} translateY={y} fill="#4A3025" />
-          ))}
-        </Svg>
-      </Animated.View>
-      <Pivot s={size} p={BEAK_HINGE} rotate={ip(expressionMouth, [0, 1], ['0deg', '2.4deg'])}>
+      <AnimatedBrow size={size} side="left" brow={Animated.subtract(brow, browAsymmetry)} />
+      <AnimatedBrow size={size} side="right" brow={Animated.add(brow, browAsymmetry)} />
+      <Pivot s={size} p={BEAK_HINGE} rotate={ip(expressionMouth, [0, 1], ['0deg', '-15deg'], 'clamp')} ty={ip(expressionMouth, [0, 1], [0, 4 * unit], 'clamp')}>
+        <Animated.View style={{ position: 'absolute', width: size, height: size, opacity: jawVisible }}>
+          <Svg width={size} height={size} viewBox="0 0 512 512">
+            <Path d="M252 176Q271 183 296 166C300 179 292 197 282 201C270 203 257 189 252 176Z" fill="#C9834F" stroke="#593A2D" strokeWidth={2.3} strokeLinejoin="round" />
+            <Path d="M253 176Q272 180 295 168C294 182 287 194 280 197C272 197 259 187 253 176Z" fill="#61372E" />
+            <Path d="M266 190Q273 185 283 190Q285 193 282 196Q275 199 266 190Z" fill="#DF927C" />
+          </Svg>
+        </Animated.View>
+      </Pivot>
+      <Pivot s={size} p={BEAK_HINGE} rotate={ip(expressionMouth, [0, 1], ['0deg', '3deg'], 'clamp')}>
         <Svg width={size} height={size} viewBox="0 0 512 512" style={{ position: 'absolute' }}>
           <Path d="M240 172Q253 180 261 177Q280 186 300 168Q295 191 282 196Q273 198 261 183Q250 192 240 181Z" fill="#DDA357" />
         </Svg>
@@ -339,54 +371,53 @@ function RigFace({ size, eyes, beak, blink, look, mouth, sleeping, preset, reduc
           <Ellipse cx={277} cy={147} rx={1.45} ry={1.9} fill="#805637" opacity={0.54} />
         </Svg>
       </Pivot>
-      <Pivot s={size} p={BEAK_HINGE} rotate={ip(expressionMouth, [0, 1], ['0deg', '-15deg'])}>
-        <Animated.View style={{ position: 'absolute', width: size, height: size, opacity: jawVisible }}>
-          <Svg width={size} height={size} viewBox="0 0 512 512">
-            <Path d="M252 176Q271 183 296 166C300 179 292 197 282 201C270 203 257 189 252 176Z" fill="#C9834F" stroke="#593A2D" strokeWidth={2.3} strokeLinejoin="round" />
-            <Path d="M253 176Q272 180 295 168C294 182 287 194 280 197C272 197 259 187 253 176Z" fill="#61372E" />
-            <Path d="M266 190Q273 185 283 190Q285 193 282 196Q275 199 266 190Z" fill="#DF927C" />
-          </Svg>
-        </Animated.View>
-      </Pivot>
       {displayAccent && <FaceAccent accent={displayAccent} size={size} opacity={accentOpacity} />}
     </>
   );
 }
 
-/** Bir sözcükte 2–4 hece, ilk hecede vurgu, sözcük sonunda kısa soluk. */
-export function useSpeechMouth(speaking: boolean) {
+/** Bir sözcükte 1–4 hece, ilk hecede vurgu, sözcük sonunda kısa soluk. */
+export function useSpeechMouth(speaking: boolean, animate: boolean) {
   const [mouth] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (!speaking) return;
+    if (!animate) { mouth.setValue(0); return; }
+    const move = (toValue: number, duration: number, easing = sine) => Animated.timing(mouth, {
+      toValue, duration, easing, useNativeDriver: true, isInteraction: false,
+    });
+    if (!speaking) {
+      const settle = move(0, 105, Easing.out(Easing.quad));
+      settle.start();
+      return () => settle.stop();
+    }
     let animation: Animated.CompositeAnimation;
     let active = true;
     const word = () => {
-      const count = 2 + Math.floor(Math.random() * 3);
+      const count = 1 + Math.floor(Math.random() * 4);
       const beats = Array.from({ length: count }, (_, index) => {
-        const open = index === 0 ? 0.72 + Math.random() * 0.20 : 0.36 + Math.random() * 0.34;
+        const open = index === 0 ? 0.56 + Math.random() * 0.33 : 0.27 + Math.random() * 0.43;
         return Animated.sequence([
-          Animated.timing(mouth, { toValue: open, duration: 85 + open * 55, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(mouth, { toValue: index === count - 1 ? 0 : 0.1, duration: 95 + open * 40, easing: sine, useNativeDriver: true }),
+          move(open, 64 + open * 58, Easing.out(Easing.quad)),
+          move(index === count - 1 ? 0 : 0.08 + Math.random() * 0.12, 76 + open * 53),
         ]);
       });
-      animation = Animated.sequence([...beats, Animated.delay(145 + Math.random() * 180)]);
+      animation = Animated.sequence([...beats, Animated.delay(70 + Math.random() * 135)]);
       animation.start(({ finished }) => { if (active && finished) word(); });
     };
     word();
-    return () => { active = false; animation.stop(); mouth.setValue(0); };
-  }, [mouth, speaking]);
+    return () => { active = false; animation.stop(); };
+  }, [animate, mouth, speaking]);
   return mouth;
 }
 
 /** Oda ve dolap aynı çizimleri ve temas noktalarını kullanır. */
-export function RigBody({ size, fur, worn, sway, lag, wing, tail, blink, look, mouth, breath, sleeping = false, expression, wingCover }: {
+export function RigBody({ size, fur, worn, sway, lag, wing, tail, blink, look, mouth, breath, sleeping = false, expression, yawning, squint, wingCover }: {
   size: number; fur?: string | null; worn?: Partial<Record<SlotId, string | undefined>>; expression?: RoomExpression; wingCover?: Val;
-  sway: Val; lag: Val; wing: Val; tail: Val; blink: Val; look: Val; mouth: Val; breath: Val; sleeping?: boolean;
+  sway: Val; lag: Val; wing: Val; tail: Val; blink: Val; look: Val; mouth: Val; breath: Val; sleeping?: boolean; yawning?: boolean; squint?: Val;
 }) {
   const L = useMemo(() => rig(fur), [fur]);
   const reduce = useReduceMotion();
   const active = useActive();
-  const preset = expression ? ROOM_FACE_PRESETS[expression] : undefined;
+  const preset = yawning ? ROOM_YAWN_FACE : expression ? ROOM_FACE_PRESETS[expression] : undefined;
   const headId = worn?.bas && COSMETIC[worn.bas] && COSMETIC_IMG[worn.bas] ? worn.bas : undefined;
   const bodyId = worn?.govde && COSMETIC[worn.govde] && COSMETIC_IMG[worn.govde] ? worn.govde : undefined;
   const handId = worn?.el && COSMETIC[worn.el] && COSMETIC_IMG[worn.el] ? worn.el : undefined;
@@ -460,7 +491,7 @@ export function RigBody({ size, fur, worn, sway, lag, wing, tail, blink, look, m
       </Animated.View>
       <Pivot s={size} p={NECK} rotate={deg(sway, 2.2)} ty={headLate}>
         <Layer src={L.bas} s={size} />
-        <RigFace size={size} eyes={L.gozler} beak={L.gaga} blink={blink} look={look} mouth={mouth} sleeping={sleeping} preset={preset} reduceMotion={reduce} active={active} />
+        <RigFace size={size} eyes={L.gozler} beak={L.gaga} blink={blink} look={look} mouth={mouth} squint={squint} sleeping={sleeping} preset={preset} reduceMotion={reduce} active={active} />
         {headItem && headFit && (
           <Pivot s={size} p={headRoot} rotate={deg(lag, 0.8)}>
             <Pivot s={size} p={headPivot} tx={headTx} ty={headTy} rotate={headFit.tilt + 'deg'} scale={headFit.scale} scaleX={headFit.width} scaleY={headFit.height}>
@@ -495,7 +526,7 @@ export function MokaRig({ size, fur, worn, mood = 'happy', talking = false, pop 
   const [tail] = useState(() => new Animated.Value(0));
   const [blink] = useState(() => new Animated.Value(1)); // göz ölçeği y
   const [look] = useState(() => new Animated.Value(0));
-  const mouth = useSpeechMouth(run && talking);
+  const mouth = useSpeechMouth(talking, run);
   const [hop] = useState(() => new Animated.Value(0));
 
   const loop = (v: Animated.Value, ms: number, from = 0, to = 1) => Animated.loop(Animated.sequence([

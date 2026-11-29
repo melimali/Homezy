@@ -148,6 +148,8 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
             const x = u * width;
             const y = (v - TOP_MARGIN) * width;
             const locked = !plot && index >= capacity;
+            // Sade görünüm: sadece dolu yataklar ve ekilecek ilk boş yatak çizilir.
+            if (!plot && (locked || index !== plots.length)) return null;
             const wet = plot && isPlotLovedToday(garden, plot.p.id, now);
             return (
               <View key={index} style={StyleSheet.absoluteFill}>
@@ -161,14 +163,14 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
                     <Shower fire={waterFx.count} emoji="💧" />
                   </View>
                 )}
-                {locked && <Text style={[styles.lock, { left: x - 10, top: y - 8 }]}>🔒</Text>}
+                {!plot && <Text style={[styles.lock, { left: x - 10, top: y - 12, fontSize: 20 }]}>＋</Text>}
               </View>
             );
           })}
         </View>
         {width > 0 && SLOTS.map(([u, v], index) => {
           const plot = plots[index];
-          if (!plot && index >= capacity) return null;
+          if (!plot && (index >= capacity || index !== plots.length)) return null;
           const active = !!plot && selected === plot.p.id;
           return (
             <Pressable

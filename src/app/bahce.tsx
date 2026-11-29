@@ -1,7 +1,7 @@
 import { useBusy } from '@/components/BusyOverlay';
 import { useRouter } from '@/lib/nav';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { seatedFor } from '@/constants/mimik';
 import { PlantArt } from '@/components/GardenArt';
@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { GardenDecor } from '@/components/GardenDecor';
 import { GardenIsland } from '@/components/GardenIsland';
 import { GardenScene, phaseOf } from '@/components/GardenScene';
-import { Breathe, Flutter, Shower, Sway } from '@/components/gardenFx';
+import { Breathe, Shower, Sway } from '@/components/gardenFx';
 import { Appear, Burst, Pulse, Squish } from '@/components/motion';
 import { BackLink, Btn, Card, EmptyMsg, Screen, Sheet, T } from '@/components/ui';
 import {
@@ -61,29 +61,10 @@ export default function Bahce() {
   const [waterFx, setWaterFx] = useState({ id: '', count: 0 });
   const lastTab = useRef<Tab>('cicek');
   const screen = useRef<ComponentRef<typeof ScrollView>>(null);
-  const toolsY = useRef(0);
-  const [trayDrag] = useState(() => PanResponder.create({
-    onStartShouldSetPanResponderCapture: () => true,
-    onPanResponderGrant: () => setWatering(true),
-    onPanResponderRelease: (_, gesture) => {
-      setWatering(false);
-      if (gesture.dy < -16) {
-        setTab(lastTab.current);
-        screen.current?.scrollTo({ y: Math.max(0, toolsY.current - 20), animated: true });
-      } else if (gesture.dy > 16) {
-        setTab(null);
-        screen.current?.scrollTo({ y: 0, animated: true });
-      }
-    },
-    onPanResponderTerminate: () => setWatering(false),
-    onPanResponderTerminationRequest: () => false,
-  }));
-
   const showSeeds = () => {
     lastTab.current = 'cicek';
     setTab('cicek');
     setSel(null);
-    screen.current?.scrollTo({ y: Math.max(0, toolsY.current - 20), animated: true });
   };
   const [sel, setSel] = useState<string | null>(null);
   const [detailFlower, setDetailFlower] = useState<Flower | null>(null);
@@ -183,9 +164,6 @@ export default function Bahce() {
               </Glass>
             )}
           </View>
-          <Flutter emoji="🦋" top="31%" dur={8500} />
-          <Flutter emoji="🦋" top="43%" dur={11000} delay={2500} size={16} />
-          {anyBloom && <Flutter emoji="🐝" top="65%" dur={7000} delay={1200} size={15} />}
           <View style={styles.islandStage}>
             <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Image source={gardenTree} style={[styles.tree, { opacity: phase === 'night' ? 0.65 : 1 }]} resizeMode="contain" />
@@ -241,41 +219,23 @@ export default function Bahce() {
 
       {sel && <PlotActions id={sel} onWater={() => waterBed(sel)} onDone={() => setSel(null)} onOpenDetail={f => setDetailFlower(f)} />}
 
-      <View style={[styles.tray, { backgroundColor: c.surface }]} onLayout={event => { toolsY.current = event.nativeEvent.layout.y; }}>
-        <View collapsable={false} style={styles.trayHandleRegion} {...trayDrag.panHandlers}>
+      <View style={styles.trayTabs} accessibilityRole="tablist">
+        {GARDEN_TABS.map(({ k, icon, label }) => (
           <Pressable
-            testID="garden-tray-handle"
-            accessibilityRole="button"
-            accessibilityLabel={tab ? 'Paneli kapat' : 'Paneli aç'}
-            accessibilityState={{ expanded: tab !== null }}
-            onPress={() => setTab(current => current === null ? lastTab.current : null)}
-            style={styles.trayHandle}
+            key={k}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            onPress={() => { lastTab.current = k; setTab(k); }}
+            style={({ pressed }) => [styles.trayTab, { backgroundColor: c.surface, opacity: pressed ? 0.75 : 1 }]}
           >
-            <View style={[styles.trayGrip, { backgroundColor: c.muted }]} />
+            <Text style={styles.trayIcon}>{icon}</Text>
+            <T v="tiny" style={{ textAlign: 'center', color: c.ink }}>{label}</T>
           </Pressable>
-        </View>
-        <View style={styles.trayTabs} accessibilityRole="tablist">
-          {GARDEN_TABS.map(({ k, icon, label }) => {
-            const open = tab === k;
-            return (
-              <Pressable
-                key={k}
-                accessibilityRole="tab"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: open, expanded: open }}
-                onPress={() => { lastTab.current = k; setTab(current => current === k ? null : k); }}
-                style={({ pressed }) => [styles.trayTab, {
-                  backgroundColor: open ? c.accent : c.surface2,
-                  opacity: pressed ? 0.75 : 1,
-                }]}
-              >
-                <Text style={styles.trayIcon}>{icon}</Text>
-                <T v="tiny" style={{ textAlign: 'center', color: open ? c.onAccent : c.ink }}>{label}</T>
-              </Pressable>
-            );
-          })}
-        </View>
+        ))}
+      </View>
 
+      <Sheet open={tab !== null} onClose={() => setTab(null)} pose="plants" scroll>
+      <T v="h2">{GARDEN_TABS.find(t => t.k === tab)?.label}</T>
       {tab === 'cicek' && (
         <View style={{ gap: 10 }}>
           <T v="small">Ucuzdan pahalıya. Pahalı çiçekler daha uzun sürede açar, daha gösterişli olur.</T>
@@ -317,7 +277,7 @@ export default function Bahce() {
           <Album onSelect={setDetailFlower} />
         </>
       )}
-      </View>
+      </Sheet>
 
       <LofiPlayerModal open={lofiOpen} onClose={() => setLofiOpen(false)} />
 

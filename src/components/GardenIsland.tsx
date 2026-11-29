@@ -163,6 +163,11 @@ export function GardenIsland({ plots, garden, now, capacity, selected, wilt, dim
                     <Shower fire={waterFx.count} emoji="💧" />
                   </View>
                 )}
+                {plot?.f && (
+                  <View pointerEvents="none" style={[styles.absolute, styles.gbar, { left: x - bedSize * 0.3, top: y + bedSize * 0.2, width: bedSize * 0.6 }]}>
+                    <View style={[styles.gbarFill, { width: `${Math.min(100, plot.g / plot.f.grow * 100)}%`, backgroundColor: plot.p.bloomed ? '#F2B8C6' : '#9CCB7A' }]} />
+                  </View>
+                )}
                 {!plot && <Text style={[styles.lock, { left: x - 10, top: y - 12, fontSize: 20 }]}>＋</Text>}
               </View>
             );
@@ -214,6 +219,8 @@ const styles = StyleSheet.create({
   island: { width: '100%', aspectRatio: 1 / 0.74 },
   terrain: { position: 'absolute', width: '100%' },
   absolute: { position: 'absolute' },
+  gbar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(40,48,68,0.25)', overflow: 'hidden' },
+  gbarFill: { height: '100%', borderRadius: 3 },
   lock: { position: 'absolute', width: 20, fontSize: 13, textAlign: 'center' },
   target: { position: 'absolute', borderRadius: 14 },
   active: { backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 2, borderColor: '#FFF6D9' },

@@ -12,7 +12,8 @@ import { useToast } from '@/components/Toast';
 import { GardenDecor } from '@/components/GardenDecor';
 import { GardenIsland } from '@/components/GardenIsland';
 import { GardenScene, phaseOf } from '@/components/GardenScene';
-import { Breathe, Shower, Sway } from '@/components/gardenFx';
+import Svg, { Ellipse as SEllipse } from 'react-native-svg';
+import { Breathe, Shower, Sway, Wander } from '@/components/gardenFx';
 import { Appear, Burst, Pulse, Squish } from '@/components/motion';
 import { BackLink, Btn, Card, EmptyMsg, Screen, Sheet, T } from '@/components/ui';
 import {
@@ -57,10 +58,17 @@ export default function Bahce() {
   const { premium } = usePurchases();
   const [tab, setTab] = useState<Tab | null>(null);
   const [mokaTalks, setMokaTalks] = useState(true);
+  const [line, setLine] = useState<string | null>(null);
+  const [burstN, setBurst] = useState(0);
   const [watering, setWatering] = useState(false);
   const [waterFx, setWaterFx] = useState({ id: '', count: 0 });
   const lastTab = useRef<Tab>('cicek');
   const screen = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (!line) return;
+    const t = setTimeout(() => setLine(null), 6000);
+    return () => clearTimeout(t);
+  }, [line]);
   const showSeeds = () => {
     lastTab.current = 'cicek';
     setTab('cicek');
@@ -128,6 +136,13 @@ export default function Bahce() {
 
   const rank = gardenRank(G.album);
   const albumTypesCount = Object.keys(G.album).length;
+  const NEXT = [3, 6, 10, 14];
+  const nextGoal = NEXT.find(n => n > albumTypesCount);
+  const butterflies = [
+    { top: '34%', left: '18%', color: '#F2A7C3' },
+    { top: '44%', left: '62%', color: '#FFD76A' },
+    { top: '27%', left: '70%', color: '#9CC8F0' },
+  ].slice(0, Math.min(3, Math.ceil(blooms / 2))) as { top: `${number}%`; left: `${number}%`; color: string }[];
 
   return (
     <View style={{ flex: 1 }}>
@@ -156,14 +171,25 @@ export default function Bahce() {
           <GardenScene hour={hour} sky={sky} blooms={blooms} />
           <View style={styles.sceneHeading} pointerEvents="none">
             <T v="h1" style={styles.sceneTitle}>Moka&apos;nın bahçesi</T>
+            <View style={styles.rankPill}>
+              <T v="tiny" style={{ color: '#283044', fontFamily: fonts.bodyBold }}>
+                {rank.title} · {albumTypesCount}{nextGoal ? ` / ${nextGoal} çiçek türü` : ' çiçek türü'}
+              </T>
+              {nextGoal && (
+                <View style={styles.rankBar}><View style={[styles.rankFill, { width: `${albumTypesCount / nextGoal * 100}%` }]} /></View>
+              )}
+            </View>
           </View>
           <View style={styles.messageRoom} pointerEvents="none">
             {mokaTalks && (
               <Glass scrim style={styles.bubble}>
-                <T v="small" style={styles.bubbleT}>{message}</T>
+                <T v="small" style={styles.bubbleT}>{line ?? message}</T>
               </Glass>
             )}
           </View>
+          {butterflies.map((b, i) => (
+            <Butterfly key={i} top={b.top} left={b.left} color={b.color} delay={i * 900} onTap={() => { sfx('coin'); setBurst(n => n + 1); setLine(MOKA_LINES[(i + blooms) % MOKA_LINES.length]); setMokaTalks(true); }} />
+          ))}
           <View style={styles.islandStage}>
             <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Image source={gardenTree} style={[styles.tree, { opacity: phase === 'night' ? 0.65 : 1 }]} resizeMode="contain" />
@@ -202,7 +228,7 @@ export default function Bahce() {
               accessibilityRole="button"
               accessibilityLabel="Moka"
               accessibilityState={{ expanded: mokaTalks }}
-              onPress={() => setMokaTalks(current => !current)}
+              onPress={() => { setLine(MOKA_LINES[Math.floor(Math.random() * MOKA_LINES.length)]); setMokaTalks(true); }}
               style={({ pressed }) => [styles.moka, { opacity: pressed ? 0.8 : 1 }]}
             >
               <Image
@@ -213,7 +239,7 @@ export default function Bahce() {
               />
             </Pressable>
           </View>
-          <Burst fire={fire} />
+          <Burst fire={fire + burstN} />
         </View>
       </Appear>
 
@@ -309,6 +335,34 @@ export default function Bahce() {
     </Screen>
     <GardenGate />
     </View>
+  );
+}
+
+const MOKA_LINES = [
+  'Bahçede çalışmak bana iyi geliyor 🌿',
+  'Her iş bir çiçeğe su demek 💧',
+  'Bak, kelebekler geldi! Çiçek açtıkça artarlar 🦋',
+  'Yarın da gelirsen yeni bir tohum ekeriz 🌱',
+  'En çok papatyayı seviyorum. Sen?',
+  'Albümü doldurursan yeni unvan alırız 📖',
+];
+
+/** Çizim kelebek: açan çiçek sayısı kadar bahçede dolaşır, dokununca Moka konuşur. */
+function Butterfly({ top, left, color, delay, onTap }: { top: `${number}%`; left: `${number}%`; color: string; delay: number; onTap: () => void }) {
+  return (
+    <Wander range={26} dur={4200 + delay} style={{ position: 'absolute', top, left, zIndex: 3 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Kelebek" hitSlop={12} onPress={onTap}>
+        <Sway deg={14} dur={500 + delay / 10}>
+          <Svg width={26} height={20} viewBox="0 0 26 20">
+            <SEllipse cx={8} cy={7} rx={7} ry={6} fill={color} />
+            <SEllipse cx={18} cy={7} rx={7} ry={6} fill={color} />
+            <SEllipse cx={9} cy={14} rx={5} ry={4} fill={color} fillOpacity={0.8} />
+            <SEllipse cx={17} cy={14} rx={5} ry={4} fill={color} fillOpacity={0.8} />
+            <SEllipse cx={13} cy={10} rx={1.3} ry={7} fill="#283044" />
+          </Svg>
+        </Sway>
+      </Pressable>
+    </Wander>
   );
 }
 
@@ -569,6 +623,9 @@ const styles = StyleSheet.create({
   hudPill: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   bed: { backgroundColor: '#ADC47A', borderRadius: 32, padding: 10, paddingBottom: 34, overflow: 'hidden' },
   sceneHeading: { alignItems: 'flex-start', paddingTop: 18, paddingHorizontal: 12 },
+  rankPill: { marginTop: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,249,234,0.92)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, gap: 4 },
+  rankBar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(40,48,68,0.18)', overflow: 'hidden' },
+  rankFill: { height: '100%', borderRadius: 3, backgroundColor: '#9CCB7A' },
   sceneTitle: { color: '#FFF9EA', textShadowColor: '#283044', textShadowRadius: 7, textShadowOffset: { width: 0, height: 1 } },
   messageRoom: { minHeight: 84, flexGrow: 1, justifyContent: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, zIndex: 2 },
   bubble: { alignSelf: 'flex-start', maxWidth: '90%', padding: 10, borderRadius: 16 },

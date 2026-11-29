@@ -75,7 +75,7 @@
     },
     "android": {
       "package": "com.meikai.homezy",
-      "versionCode": 1,
+      "versionCode": 26,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",

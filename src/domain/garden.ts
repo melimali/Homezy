@@ -71,6 +71,8 @@ export const PLOTS = { free: 6, premium: 9 } as const;
 export type Plot = {
   id: string;
   flower: string;
+  /** İzometrik adadaki yatak. Eski kayıtlarda dolu sıraya göre yerleştirilir. */
+  slot?: number;
   /** Ekildiği gün. */
   day: DayKey;
   /** Ekildiği gün o ana kadar yapılmış iş sayısı (ekilmeden önceki işler sayılmasın). */
@@ -135,6 +137,32 @@ export function claimBug(play: Play, now = Date.now()): Flower | undefined {
   }
 }
 
+export function gardenBeds(plots: readonly Plot[]): (Plot | undefined)[] {
+  const beds = Array<Plot | undefined>(PLOTS.premium).fill(undefined);
+  const unplaced: Plot[] = [];
+  for (const plot of plots) {
+    const slot = plot.slot;
+    if (slot !== undefined && Number.isInteger(slot) && slot >= 0 && slot < PLOTS.premium && !beds[slot]) {
+      beds[slot] = plot;
+    } else {
+      unplaced.push(plot);
+    }
+  }
+  let next = 0;
+  for (let slot = 0; slot < PLOTS.premium && next < unplaced.length; slot++) {
+    if (!beds[slot]) beds[slot] = unplaced[next++];
+  }
+  return beds.concat(unplaced.slice(next));
+}
+
+export function pinGardenBeds(plots: readonly Plot[]) {
+  const beds = gardenBeds(plots);
+  beds.forEach((plot, slot) => {
+    if (plot) plot.slot = slot < PLOTS.premium ? slot : undefined;
+  });
+  return beds;
+}
+
 /** Saksının büyümesi: ekildikten sonraki işler (günde en fazla 3) + gübre (hedefin en fazla yarısı). */
 export function growth(P: Play, plot: Plot, now = Date.now()) {
   const f = FLOWER[plot.flower];
@@ -168,18 +196,52 @@ export const fedToday = (G: Garden, id: string, now = Date.now()) => (G.fed.day 
 export const isPlotLovedToday = (G: Garden, plotId: string, now = Date.now()) =>
   G.loved?.day === dayKey(now) && (G.loved.plotIds ?? []).includes(plotId);
 
+export function canWaterPlot(garden: Garden, plot: Plot, flower: Flower, amount: number, now: number) {
+  return !plot.bloomed && amount < flower.grow && plot.fert < FERT_CAP(flower) && !isPlotLovedToday(garden, plot.id, now);
+}
+
 export function waterPlot(play: Play, id: string, now = Date.now()): Flower | undefined {
   const garden = play.garden;
   const plot = garden.plots.find(entry => entry.id === id);
   const flower = plot && FLOWER[plot.flower];
-  if (!plot || !flower || growth(play, plot, now) >= flower.grow ||
-    isPlotLovedToday(garden, id, now) || loveLeft(play, now) <= 0 || plot.fert >= FERT_CAP(flower)) return;
+  if (!plot || !flower || !canWaterPlot(garden, plot, flower, growth(play, plot, now), now) || loveLeft(play, now) <= 0) return;
 
   const today = dayKey(now);
   if (garden.loved?.day !== today) garden.loved = { day: today, plotIds: [] };
   garden.loved.plotIds.push(id);
   plot.fert += 1;
   return flower;
+}
+
+export type GardenBedProgress = {
+  p: Plot;
+  f?: Flower;
+  g: number;
+  ready: boolean;
+  watered: boolean;
+  waterable: boolean;
+};
+
+export function gardenCare(play: Play, capacity: number, now = Date.now()) {
+  const garden = play.garden;
+  const beds = gardenBeds(garden.plots).map((p): GardenBedProgress | undefined => {
+    if (!p) return undefined;
+    const f = FLOWER[p.flower];
+    const g = growth(play, p, now);
+    return {
+      p, f, g,
+      ready: !!f && g >= f.grow,
+      watered: !!f && isPlotLovedToday(garden, p.id, now),
+      waterable: !!f && canWaterPlot(garden, p, f, g, now) && loveLeft(play, now) > 0,
+    };
+  });
+  const occupied = beds.filter(bed => bed !== undefined);
+  const ready = occupied.filter(bed => bed.ready);
+  const waterable = occupied.filter(bed => bed.waterable);
+  const watered = occupied.filter(bed => bed.watered).length;
+  const firstEmpty = occupied.length < capacity ? beds.findIndex((bed, slot) => !bed && slot < capacity) : -1;
+  const next: 'harvest' | 'water' | 'plant' | 'wait' = ready.length ? 'harvest' : waterable.length ? 'water' : firstEmpty >= 0 ? 'plant' : 'wait';
+  return { beds, occupied, ready, waterable, watered, firstEmpty, next };
 }
 
 /** Bahçe seviyesi ve unvanı (albüme alınan farklı veya toplam çiçek sayısına göre). */

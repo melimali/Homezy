@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, Modal, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Modal, Platform, StyleSheet, View } from 'react-native';
 
 import { useReduceMotion } from '@/components/motion';
 import { useColors } from '@/theme';
@@ -26,13 +26,28 @@ export function StepModal({
     a.start();
     return () => a.stop();
   }, [v, reduce]);
+  const [visible, setVisible] = useState(true);
+  const done = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // iOS: Modal'ı native kapanış bitmeden kaldırırsak sıradaki pencere üst üste biner ve ekran donar.
+  // Önce `visible=false` yapılır, onClose yalnızca iOS kapanışı bitince (onDismiss) çağrılır; olmazsa süre sonunda.
+  const finish = () => {
+    if (done.current) return;
+    done.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    onClose();
+  };
   const dismiss = () => {
     if (leaving) return;
     setLeaving(true);
-    Animated.timing(v, { toValue: 0, duration: reduce ? 1 : 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
+    Animated.timing(v, { toValue: 0, duration: reduce ? 1 : 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+      setVisible(false);
+      timer.current = setTimeout(finish, Platform.OS === 'ios' ? 700 : 0);
+    });
   };
   return (
-    <Modal transparent animationType="none" statusBarTranslucent onRequestClose={onBack ?? dismiss}>
+    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={onBack ?? dismiss} onDismiss={finish}>
       <Animated.View style={[styles.bg, { backgroundColor: c.shadow, opacity: v }]}>
         <Animated.View
           style={[

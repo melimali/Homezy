@@ -9,7 +9,7 @@ import { prefs } from '@/lib/supabase';
  */
 export const ORDER = ['welcome', 'welcomeBack', 'mood', 'choice', 'notif', 'celebrate', 'streak', 'levelUp', 'tour', 'tip'] as const;
 export type Step = (typeof ORDER)[number];
-export const GAP = 650;
+export const GAP = 900;
 
 export type Queue = ReturnType<typeof createQueue>;
 

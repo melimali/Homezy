@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState, Linking, LogBox, Platform } from 'react-native';
 import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 
 import { useAuth } from '@/auth/AuthProvider';
@@ -27,6 +27,9 @@ const keyOk = (k: string) => k.startsWith('test_') || (Platform.OS === 'android'
 const apiKey = rawKey && !rawKey.includes('xxxx') && keyOk(rawKey) && (__DEV__ || !rawKey.startsWith('test_')) ? rawKey : undefined;
 
 export const purchasesEnabled = Boolean(apiKey);
+
+// Play'de ürünler RevenueCat'e bağlanana kadar "offerings boş" hatası dev'de kırmızı kutu açmasın.
+LogBox.ignoreLogs(['[RevenueCat]']);
 
 export type Plan = 'monthly' | 'annual';
 

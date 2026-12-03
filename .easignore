@@ -1,0 +1,68 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+
+# Python
+__pycache__/
+*.pyc
+
+# Sentry / wizard
+sentry.properties
+expo.log
+expo.err
+
+# EAS arşivi küçültme (derlemede gerekmeyenler)
+/_shots/
+/bahce-ham/
+/dist-a/
+/dist-ios/
+/emulator-ss/
+/moka-test/
+/shots/
+/shots2/
+/shots3/
+/shots4/
+/*.png
+/*.log
+/*.err
+/cap.sh
+/prototype/

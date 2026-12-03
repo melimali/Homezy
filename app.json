@@ -110,6 +110,7 @@
         }
       ],
       "expo-font",
+      "./plugins/with-default-ns-strings.js",
       [
         "expo-build-properties",
         {

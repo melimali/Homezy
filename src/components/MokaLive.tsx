@@ -30,7 +30,9 @@ export function MokaLive({ children, size, handleRef, weather }: { children: Rea
   const { state } = useStore();
   const prog = progressOf(state.play);
   const level = prog.level;
-  const { gear, crown } = !weather ? { gear: null, crown: null } : mokaOutfit(sky.kind, new Date().getMonth(), prog.streak, new Date().getHours());
+  // Mevsim/hava emojisi (atkı, şemsiye, gözlük) Moka'yla ilgisiz durduğu için kapalı; sadece seri tacı kalır.
+  const { crown } = !weather ? { crown: null } : mokaOutfit(sky.kind, new Date().getMonth(), prog.streak, new Date().getHours());
+  const gear: string | null = null;
   const lastLevel = useRef(level);
   useEffect(() => {
     if (level > lastLevel.current) reactMoka('confetti');

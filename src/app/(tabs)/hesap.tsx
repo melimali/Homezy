@@ -291,7 +291,7 @@ export default function Hesap() {
   const lockedItem: Item = { emoji: '🔒', label: 'Odak, Spor, Hikâye', sub: '3. günden sonra açılır', tint: c.lavenderSoft, onPress: () => toast('Odak, Spor ve Evimin hikâyesi 3. günden sonra açılır 🌱') };
 
   const cats: { key: string; emoji: string; title: string; tint: string; sub: string; items: Item[] }[] = [
-    { key: 'saglik', emoji: '💚', title: 'Sağlık', tint: c.sageSoft, sub: 'Hatırlatıcı, alışkanlık, ruh hali', items: [
+    { key: 'saglik', emoji: '💚', title: 'Gelişim', tint: c.sageSoft, sub: 'Hatırlatıcı, alışkanlık, ruh hali', items: [
       { emoji: '🔔', label: 'Hatırlatıcılarım', sub: 'Başlık, saat ve tekrar seç', tint: c.sageSoft, href: '/ilac' as Href },
       { emoji: '🌿', label: 'Alışkanlıklar', sub: 'Paketler, su, uyku', tint: c.sageSoft, href: '/aliskanlik' },
       { emoji: '😊', label: 'Ruh hali', sub: 'Bugün nasılsın?', tint: c.roseSoft, href: '/ruhhali' as Href },

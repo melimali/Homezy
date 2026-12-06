@@ -10,8 +10,8 @@ it('ek yuvası harfle başlayan sözcüğe uymaz ("işaretlersin" ≠ "iş" + ek
   expect(tx('içince işaretlersin')).toBe('içince işaretlersin');
 });
 
-it('Ben turu takviye adımı çevrilir', () => {
-  expect(tx('Takviyelerini buradan takip edersin. Hatırlatma gelir, alınca işaretlersin.')).toMatch(/supplements/);
+it('Ben turu hatırlatıcı adımı çevrilir', () => {
+  expect(tx('Rutin hatırlatıcılarını buradan kurarsın. Saati gelince bildirim gelir, yapınca işaretlersin.')).toMatch(/reminders/);
 });
 
 it('iş sayıları çevrilir, boş ek de olur', () => {

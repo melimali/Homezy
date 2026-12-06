@@ -3,7 +3,7 @@
     "name": "Homezy",
     "slug": "homezy",
     "scheme": "homezy",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -75,7 +75,7 @@
     },
     "android": {
       "package": "com.meikai.homezy",
-      "versionCode": 26,
+      "versionCode": 27,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
@@ -240,7 +240,7 @@
             {
               "name": "Mini",
               "label": "Homezy · Mini",
-              "description": "Su, takviye, market ve aktif görev tek küçük widget'ta. Dokunarak bardak ekle, takviyeyi ve işi tamamla.",
+              "description": "Su, hatırlatıcı, market ve aktif görev tek küçük widget'ta. Dokunarak bardak ekle, hatırlatıcıyı ve işi tamamla.",
               "minWidth": "250dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,

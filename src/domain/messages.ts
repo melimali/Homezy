@@ -189,16 +189,16 @@ export function waterNudge(key: string, now: number) {
   };
 }
 
-/** Takviye vakti: ilk hatırlatma ve nazik ikinci hatırlatma. */
+/** Hatırlatıcı vakti: ilk hatırlatma ve nazik ikinci hatırlatma. */
 export function medNudge(label: string, key: string, now: number) {
   return {
-    title: pick(['🌿 Takviye vakti', '☕ Moka hatırlatıyor', '🌿 Küçük bir hatırlatma'], key, now),
+    title: pick(['🔔 Hatırlatıcı vakti', '☕ Moka hatırlatıyor', '🔔 Küçük bir hatırlatma'], key, now),
     body: pick([`${label} · vakti geldi`, `${label} için bir an ayıralım mı?`, `${label} seni bekliyor, acele yok 🤍`], key, now),
   };
 }
 export function medAgain(name: string, key: string, now: number) {
   return pick(
-    [`${name} aldın mı? Aldıysan “Aldım”a dokun.`, `${name} hâlâ bekliyor. Aldıysan işaretleyelim mi?`, `Moka usulca soruyor: ${name} tamam mı? ☕`],
+    [`${name} tamam mı? Tamamsa “Tamam”a dokun.`, `${name} hâlâ bekliyor. Yaptıysan işaretleyelim mi?`, `Moka usulca soruyor: ${name} tamam mı? ☕`],
     key,
     now,
   );

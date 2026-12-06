@@ -9,8 +9,8 @@ import { useStore } from '@/store/AppStore';
 import { useColors } from '@/theme';
 
 /**
- * Bugün sekmesinde bugünün takviyeleri: saat, miktar, "Aldım" / "Atla" / "Geri al". Ayrıntı ve takviye ekleme `/ilac` ekranında.
- * Takviye verisi sadece telefonda kalır (buluta ve Moka'ya gitmez, bkz. sync/cloud.ts forCloud).
+ * Bugün sekmesinde bugünün rutin hatırlatıcıları: saat, "Tamam" / "Atla" / "Geri al". Ayrıntı ve ekleme `/ilac` ekranında.
+ * Hatırlatıcı verisi sadece telefonda kalır (buluta ve Moka'ya gitmez, bkz. sync/cloud.ts forCloud).
  */
 export function MedsToday() {
   const c = useColors();
@@ -19,17 +19,17 @@ export function MedsToday() {
   const { state: S, update } = useStore();
   const today = dayKey(now);
   const doses = dosesOn(S, today);
-  const taken = doses.filter(d => d.mark?.s === 'taken').length;
+  const done = doses.filter(d => d.mark?.s === 'taken').length;
 
   const mark = (d: Dose, s: 'taken' | 'skipped' | null) => update(D => void markDose(D, today, d.key, s));
 
-  // Takviye hiç eklenmemişse küçük bir davet; eklenmiş ama bugün vakit yoksa kart gizlenir.
+  // Hiç eklenmemişse küçük bir davet; eklenmiş ama bugün vakit yoksa kart gizlenir.
   if (!S.meds.length) {
     return (
       <Card>
-        <SecHead title="🌿 Takviyelerim" />
-        <T v="small">Takviyelerini ekle, vaktinde hatırlatayım. Bilgilerin sadece telefonunda kalır.</T>
-        <Btn kind="soft" label="+ Takviye ekle" onPress={() => router.push('/ilac?add=1' as never)} />
+        <SecHead title="🔔 Rutin hatırlatıcı" />
+        <T v="small">Başlık ve saat seç, vaktinde hatırlatayım. Bilgilerin sadece telefonunda kalır.</T>
+        <Btn kind="soft" label="+ Hatırlatıcı kur" onPress={() => router.push('/ilac?add=1' as never)} />
       </Card>
     );
   }
@@ -37,18 +37,18 @@ export function MedsToday() {
 
   return (
     <Card>
-      <SecHead title="🌿 Takviyelerim" right={`${taken}/${doses.length}`} />
+      <SecHead title="🔔 Rutin hatırlatıcı" right={`${done}/${doses.length}`} />
       <View style={{ gap: 10 }}>
         {doses.map(d => {
           const state = doseState(d, now);
           const bg = state === 'taken' ? c.okSoft : state === 'missed' ? c.todaySoft : c.surface2;
           return (
             <View key={d.key} style={[st.dose, { backgroundColor: bg }]}>
-              <Text style={{ lineHeight: 29, fontSize: 22 }}>{state === 'taken' ? '✅' : state === 'skipped' ? '⏭️' : '🌿'}</Text>
+              <Text style={{ lineHeight: 29, fontSize: 22 }}>{state === 'taken' ? '✅' : state === 'skipped' ? '⏭️' : '🔔'}</Text>
               <View style={{ flex: 1 }}>
                 <T v="bold" style={{ fontSize: 15 }}>{d.med.name}</T>
                 <T v="small">
-                  {d.time}{d.med.dose ? ` · ${d.med.dose}` : ''}
+                  {d.time}
                   {state === 'skipped' ? ' · atladın' : state === 'missed' ? ' · vakti geçti' : state === 'due' ? ' · şimdi' : ''}
                 </T>
               </View>
@@ -56,7 +56,7 @@ export function MedsToday() {
                 <Btn small label="Geri al" onPress={() => mark(d, null)} />
               ) : (
                 <View style={{ flexDirection: 'row', gap: 6 }}>
-                  <Btn small kind="primary" label="Aldım" onPress={() => mark(d, 'taken')} />
+                  <Btn small kind="primary" label="Tamam" onPress={() => mark(d, 'taken')} />
                   <Btn small label="Atla" onPress={() => mark(d, 'skipped')} />
                 </View>
               )}
@@ -65,7 +65,7 @@ export function MedsToday() {
         })}
       </View>
       <View style={st.foot}>
-        <Btn small kind="soft" label="+ Takviye ekle" onPress={() => router.push('/ilac?add=1' as never)} />
+        <Btn small kind="soft" label="+ Hatırlatıcı kur" onPress={() => router.push('/ilac?add=1' as never)} />
         <Btn small kind="ghost" label="Tümü ›" onPress={() => router.push('/ilac' as never)} />
       </View>
     </Card>

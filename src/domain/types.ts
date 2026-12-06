@@ -124,7 +124,7 @@ export type Settings = {
   bills: boolean;
   /** Buzdolabındaki ürünlerin son kullanma tarihleri. */
   expiry: boolean;
-  /** Takviye hatırlatmaları (vakit ve nazik ikinci hatırlatma). */
+  /** Rutin hatırlatıcılar (vakit ve nazik ikinci hatırlatma). */
   meds: boolean;
   /** Evcil hayvan bakım hatırlatmaları (mama, yıkama, aşı…). */
   pets: boolean;
@@ -340,12 +340,10 @@ export type HomeData = {
 /** Premium: şu an açık olmayan diğer evler (yazlık, iş yeri…). */
 export type SavedHome = HomeData & { id: string; name: string; setup: boolean };
 
-/** Takviye takibi: sadece telefonda tutulur, buluta yedeklenmez. `days`: boşsa her gün, değilse 0 pazar … 6 cumartesi. */
-export type Med = { id: string; name: string; dose: string; times: string[]; days: number[]; start: number;
-  /** Eski kayıtlarda kalan alan; artık hepsi takviye sayılır. */
-  kind?: 'ilac' | 'takviye' };
+/** Rutin hatırlatıcı: sadece telefonda tutulur, buluta yedeklenmez. `days`: boşsa her gün, değilse 0 pazar … 6 cumartesi. `dom`: ayın günü (aylık). `until`: son gün (yoksa sonsuza kadar). */
+export type Med = { id: string; name: string; times: string[]; days: number[]; start: number; dom?: number; until?: string };
 export type MedMark = { s: 'taken' | 'skipped'; at: number };
-/** Gün anahtarı → `takviyeId@HH:MM` → işaret. */
+/** Gün anahtarı → `hatirlaticiId@HH:MM` → işaret. */
 export type MedLog = Record<string, Record<string, MedMark>>;
 
 /** Evcil hayvan: kullanıcının eklediği bakım işleri (mama, yıkama, aşı…) ve son yapılma zamanları. */

@@ -1,13 +1,10 @@
 /** Bildirim düğmeleri ve çeşitlendirilmiş hatırlatma metinleri. `{}` değişken yeridir. */
 export const FR_NOTIF: Record<string, string> = {
-  "🌿 Aldım": "🌿 Pris",
   "⏰ 10 dk sonra hatırlat": "⏰ Rappel dans 10 min",
   "💧 İçtim": "💧 Bu",
   "⏰ 30 dk sonra": "⏰ Dans 30 min",
   "✅ Yaptım": "✅ Fait",
   "⏰ 1 saat sonra": "⏰ Dans 1 h",
-  "Aldın olarak işaretlendi. Moka gurur duyuyor ☕": "C’est noté : pris. Moka est fier de toi ☕",
-  "Takviye": "Complément",
   "{}/{} bardak. Aferin sana!": "{}/{} verres. Bravo à toi !",
   "💧 Su": "💧 Eau",
   "🏃 Spor": "🏃 Sport",
@@ -17,8 +14,6 @@ export const FR_NOTIF: Record<string, string> = {
   "{} · vakti geldi": "{} · c’est l’heure",
   "{} için bir an ayıralım mı?": "On prend un moment pour {} ?",
   "{} seni bekliyor, acele yok 🤍": "{} t’attend, pas de presse 🤍",
-  "{} aldın mı? Aldıysan “Aldım”a dokun.": "As-tu pris {} ? Si oui, touche « Pris ».",
-  "{} hâlâ bekliyor. Aldıysan işaretleyelim mi?": "{} attend toujours. On le marque si tu l’as pris ?",
   "Moka usulca soruyor: {} tamam mı? ☕": "Moka demande doucement : {}, c’est fait ? ☕",
   "🥤 Bir yudum su?": "🥤 Une petite gorgée d’eau ?",
   "🌿 Moka su içiyor": "🌿 Moka boit de l’eau",

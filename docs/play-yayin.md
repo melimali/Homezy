@@ -86,3 +86,7 @@ Kod, çeviriler, mağaza metinleri, gizlilik/koşullar ve mağaza görselleri ta
 6. İçerik derecelendirme anketini yeniden doldur (yapay zekâ sohbeti: evet).
 7. Hedef kitle 13+, Aile programı hayır. Trader durumu: Trader, 2027-02-01'e kadar beyan.
 8. Düzeltmeyi gönder, reddedilirse itirazda "ilaç takibi kaldırıldı, sadece takviye hatırlatıcısı" yaz.
+
+## Takviye de kaldırıldı: genel "Rutin hatırlatıcı" (2026-12-06)
+
+Google Play 1.0.5'i reddetti (Sağlık beyanı: tıbbi/ilaç işlevi için kurumsal hesap). Takviye (vitamin, mineral) takibi de tamamen kaldırıldı. Yerine **Rutin hatırlatıcı** geldi: sadece başlık + saat + tekrar (her gün / belirli günler / her ay; sonsuza kadar ya da 1-2-4 hafta). Doz/miktar alanı yok, sağlık/ilaç/takviye ifadesi yok (kod, 9 dil, bildirimler, widget, Moka sohbet aracı, gizlilik ve veri envanteri). Eski kayıtlar korunur ama miktar alanı silinir. Play Console'da Sağlık uygulamaları beyanında hiçbir sağlık işlevi işaretleme (spor kaydı dahil istersen boş bırak).

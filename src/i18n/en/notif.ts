@@ -1,13 +1,10 @@
 /** Bildirim düğmeleri ve çeşitlendirilmiş hatırlatma metinleri. `{}` değişken yeridir. */
 export const EN_NOTIF: Record<string, string> = {
-  '🌿 Aldım': '🌿 Taken',
   '⏰ 10 dk sonra hatırlat': '⏰ Remind me in 10 min',
   '💧 İçtim': '💧 Drank',
   '⏰ 30 dk sonra': '⏰ In 30 min',
   '✅ Yaptım': '✅ Done',
   '⏰ 1 saat sonra': '⏰ In 1 hour',
-  'Aldın olarak işaretlendi. Moka gurur duyuyor ☕': 'Marked as taken. Moka is proud of you ☕',
-  'Takviye': 'Supplement',
   '{}/{} bardak. Aferin sana!': '{}/{} glasses. Well done!',
   '💧 Su': '💧 Water',
   '🏃 Spor': '🏃 Workout',
@@ -17,8 +14,6 @@ export const EN_NOTIF: Record<string, string> = {
   '{} · vakti geldi': '{} · it is time',
   '{} için bir an ayıralım mı?': 'Shall we take a moment for {}?',
   '{} seni bekliyor, acele yok 🤍': '{} is waiting, no rush 🤍',
-  '{} aldın mı? Aldıysan “Aldım”a dokun.': 'Did you take {}? If so, tap “Taken”.',
-  '{} hâlâ bekliyor. Aldıysan işaretleyelim mi?': '{} is still waiting. Shall we mark it if you took it?',
   'Moka usulca soruyor: {} tamam mı? ☕': 'Moka gently asks: is {} done? ☕',
   '🥤 Bir yudum su?': '🥤 A sip of water?',
   '🌿 Moka su içiyor': '🌿 Moka is drinking water',

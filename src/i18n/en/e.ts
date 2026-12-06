@@ -1,6 +1,5 @@
 /** Kişisel gelişim (Kendini geliştir) ekranı: Türkçe metin → İngilizce. `{}` değişken yeridir. */
 export const EN_E: Record<string, string> = {
- "Takviye, alışkanlık, ruh hali": "Supplements, habits, mood",
  "Kitap, film, öğrenme önerileri": "Books, films, learning ideas",
  "Plan, dolap, bakım": "Plan, wardrobe, care",
  "Sohbet, bahçe, mağaza": "Chat, garden, shop",

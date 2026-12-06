@@ -6,15 +6,15 @@ import { applyReminderAction, reminderDataOf } from '@/notifications/actions';
 import { seed } from '../logic';
 
 describe('bildirim düğmeleri', () => {
-  it('takviye: Aldım vakti işaretler, tekrar basmak bir şeyi değiştirmez', () => {
+  it('hatırlatıcı: Tamam vakti işaretler, tekrar basmak bir şeyi değiştirmez', () => {
     const S = seed();
     const now = new Date(2026, 10, 9, 9, 0).getTime();
-    S.meds = [newMed('Vitamin', '1 tablet', ['09:00'], [], now - 864e5)];
+    S.meds = [newMed('Su ısıt', ['09:00'], {}, now - 864e5)];
     const n = medNotifs(S, now - 3600e3).find(x => x.id.startsWith('ilac-'))!;
     expect(n.key).toBe(`${S.meds[0].id}@09:00`);
     const d = reminderDataOf({ data: { kind: 'med', key: n.key, url: '/ilac', premium: false } })!;
     const o = applyReminderAction(S, d, now);
-    expect(o?.title).toContain('Vitamin');
+    expect(o?.title).toContain('Su ısıt');
     expect(S.medLog[dayKey(now)][n.key].s).toBe('taken');
     applyReminderAction(S, d, now);
     expect(Object.keys(S.medLog[dayKey(now)])).toHaveLength(1);

@@ -1,12 +1,10 @@
 export const FR_K: Record<string, string> = {
   '💧 Su': '💧 Eau',
   'Bir bardak ekle': 'Ajouter un verre',
-  '🌿 Takviye': '🌿 Complément',
   'Ekle': 'Ajouter',
   'Hatırlatıcı kur': 'Créer un rappel',
   'Vakti geçti': 'En retard',
-  'alındı': 'pris',
-  'Aldım': 'Pris',
+  'alındı': 'acheté',
   'Hepsi tamam ✓': 'Tout est fait ✓',
   '🛒 Market': '🛒 Courses',
   'ürün daha': 'de plus',

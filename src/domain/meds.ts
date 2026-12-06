@@ -5,16 +5,23 @@ import type { AppState, Med, MedMark } from '@/domain/types';
 
 /** Vakit geçtikten bu kadar dakika sonra vakit "unutuldu" sayılır ve Moka nazikçe hatırlatır. */
 export const MISSED_AFTER_MIN = 45;
-/** Aynı anda zamanlanacak en çok takviye bildirimi (iOS 64 sınırı için, bkz. notifications/schedule.ts). */
+/** Aynı anda zamanlanacak en çok hatırlatıcı bildirimi (iOS 64 sınırı için, bkz. notifications/schedule.ts). */
 export const MED_NOTIF_CAP = 16;
 const NOTIF_DAYS = 3;
 
-export const MED_DISCLAIMER = 'Bu sadece kendi notlarını hatırlatan basit bir hatırlatıcıdır.';
+export const MED_DISCLAIMER = 'Hatırlatıcılar sadece bu telefonda durur, buluta yedeklenmez.';
 
 export const doseKey = (id: string, time: string) => `${id}@${time}`;
 
-export const newMed = (name: string, dose: string, times: string[], days: number[], now = Date.now()): Med => ({
-  id: uid(), name: name.trim(), dose: dose.trim(), times: [...times].sort(), days: [...days].sort(), start: now, kind: 'takviye',
+export type RepeatOpts = { days?: number[]; dom?: number; weeks?: number };
+
+/**
+ * Yeni hatırlatıcı. `days`: haftanın günleri (boş = her gün), `dom`: ayın günü (aylık), `weeks`: kaç hafta süreceği (yoksa sonsuza kadar).
+ */
+export const newMed = (name: string, times: string[], o: RepeatOpts = {}, now = Date.now()): Med => ({
+  id: uid(), name: name.trim(), times: [...times].sort(), days: [...(o.days ?? [])].sort(), start: now,
+  ...(o.dom ? { dom: o.dom } : {}),
+  ...(o.weeks ? { until: addDays(dayKey(now), o.weeks * 7 - 1) } : {}),
 });
 
 export type Dose = { med: Med; time: string; key: string; mark?: MedMark };
@@ -25,13 +32,18 @@ const minutesOf = (t: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-/** O gün alınması gereken vakitler, saat sırasıyla. Takviye eklendiği günden önceki günler boş. */
+/** O gün yapılacak hatırlatma vakitleri, saat sırasıyla. Eklendiği günden önceki günler boş. */
 export function dosesOn(S: Pick<AppState, 'meds' | 'medLog'>, day: string): Dose[] {
   const wd = new Date(dayTs(day)).getDay();
   const out: Dose[] = [];
   for (const med of S.meds) {
     if (day < dayKey(med.start)) continue;
-    if (med.days.length && !med.days.includes(wd)) continue;
+    if (med.until && day > med.until) continue;
+    if (med.dom) {
+      const [y, mo] = day.split('-').map(Number);
+      const last = new Date(y, mo, 0).getDate();
+      if (Number(day.slice(8, 10)) !== Math.min(med.dom, last)) continue;
+    } else if (med.days.length && !med.days.includes(wd)) continue;
     for (const time of med.times) {
       const key = doseKey(med.id, time);
       out.push({ med, time, key, mark: S.medLog[day]?.[key] });
@@ -66,7 +78,7 @@ export function markDose(D: Pick<AppState, 'medLog'>, day: string, key: string, 
   (D.medLog[day] ||= {})[key] = { s, at: now };
 }
 
-/** Silinen takviyenin kayıtlarını da temizler. */
+/** Silinen hatırlatıcının kayıtlarını da temizler. */
 export function removeMed(D: Pick<AppState, 'meds' | 'medLog'>, id: string) {
   D.meds = D.meds.filter(m => m.id !== id);
   for (const day of Object.keys(D.medLog)) {
@@ -91,28 +103,28 @@ export function history(S: Pick<AppState, 'meds' | 'medLog'>, n = 7, now = Date.
   return out;
 }
 
-/** 0–100: alınan / planlanan; hiç doz yoksa null. */
+/** 0–100: alınan / planlanan; hiç vakit yoksa null. */
 export function adherence(h: DayHist[]): number | null {
   const total = h.reduce((a, x) => a + x.total, 0);
   return total ? Math.round((h.reduce((a, x) => a + x.taken, 0) / total) * 100) : null;
 }
 
-/** Moka'nın nazik cümlesi. Doz atlama ya da katlama önerisi içermez. */
+/** Moka'nın nazik cümlesi.  */
 export function mokaMedLine(missed: Dose[], dueNow: Dose[], allDone: boolean): string {
   if (missed.length) {
     const n = missed[0].med.name;
     return missed.length === 1
-      ? `☕ Moka usulca soruyor: ${n} vakti geçmiş gibi. Aldıysan işaretleyebilirsin.`
-      : `☕ Moka usulca soruyor: ${missed.length} takviyenin vakti geçmiş gibi. Aldıklarını işaretle.`;
+      ? `☕ Moka usulca soruyor: ${n} vakti geçmiş gibi. Yaptıysan işaretleyebilirsin.`
+      : `☕ Moka usulca soruyor: ${missed.length} hatırlatıcının vakti geçmiş gibi. Yaptıklarını işaretle.`;
   }
   if (dueNow.length) return `🌿 ${dueNow[0].med.name} vakti geldi. Moka yanında, acele yok.`;
-  if (allDone) return '🌟 Bugünkü takviyelerin tamam. Moka seninle gurur duyuyor!';
-  return '☕ Moka bugünkü takviyelerini hatırlayacak.';
+  if (allDone) return '🌟 Bugünkü hatırlatıcıların tamam. Moka seninle gurur duyuyor!';
+  return '☕ Moka bugünkü hatırlatıcılarını hatırlayacak.';
 }
 
 /**
- * Önümüzdeki günlerin takviye bildirimleri: vakitte bir hatırlatma ve 45 dakika sonra tek nazik ikinci hatırlatma.
- * İşaretlenmiş dozlar atlanır. En yakın `MED_NOTIF_CAP` tanesi alınır.
+ * Önümüzdeki günlerin hatırlatıcı bildirimleri: vakitte bir hatırlatma ve 45 dakika sonra tek nazik ikinci hatırlatma.
+ * İşaretlenmiş vakitler atlanır. En yakın `MED_NOTIF_CAP` tanesi alınır.
  */
 export function medNotifs(S: AppState, now = Date.now()) {
   if (!S.settings.meds || !S.meds.length) return [];
@@ -123,7 +135,7 @@ export function medNotifs(S: AppState, now = Date.now()) {
     for (const dose of dosesOn(S, day)) {
       if (dose.mark) continue;
       const t = minutesOf(dose.time);
-      const label = dose.med.dose ? `${dose.med.name} (${dose.med.dose})` : dose.med.name;
+      const label = dose.med.name;
       const first = new Date(dayTs(day));
       first.setHours(Math.floor(t / 60), t % 60, 0, 0);
       if (first.getTime() > now) out.push({ id: `ilac-${dose.key}-${day}`, at: first, key: dose.key, ...medNudge(label, dose.key, first.getTime()) });

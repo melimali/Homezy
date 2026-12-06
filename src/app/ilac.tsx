@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Image, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Squish } from '@/components/motion';
 import { BackLink, Btn, Card, Chip, EmptyMsg, Field, Screen, SecHead, Sheet, T, XBtn } from '@/components/ui';
@@ -8,6 +8,7 @@ import { MOKA_ASSETS } from '@/constants/moka';
 import { adherence, dosesOn, doseState, history, markDose, MED_DISCLAIMER, missedNow, mokaMedLine, newMed, removeMed, type Dose, type RepeatOpts } from '@/domain/meds';
 import { dayKey, dayTs } from '@/domain/play';
 import { useNow } from '@/hooks/useNow';
+import { getPermission, notificationsAvailable, requestPermission, rescheduleMorningSummaries } from '@/notifications/schedule';
 import { useStore } from '@/store/AppStore';
 import { dateLocale, tx } from '@/i18n/runtime';
 import { fonts, radius, useColors } from '@/theme';
@@ -48,6 +49,19 @@ export default function Ilac() {
   // Bugün sekmesindeki "+ Hatırlatıcı kur" doğrudan ekleme penceresini açar (/ilac?add=1).
   const { add } = useLocalSearchParams<{ add?: string }>();
   const [open, setOpen] = useState(add === '1');
+  const [perm, setPerm] = useState<'granted' | 'denied' | 'undetermined'>('granted');
+  const refreshPerm = useCallback(() => { getPermission().then(setPerm).catch(() => {}); }, []);
+  useFocusEffect(refreshPerm);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') refreshPerm(); });
+    return () => sub.remove();
+  }, [refreshPerm]);
+  const askPermission = async () => {
+    if (perm === 'denied') { Linking.openSettings().catch(() => {}); return; }
+    const ok = await requestPermission().catch(() => false);
+    setPerm(ok ? 'granted' : 'denied');
+    if (ok) rescheduleMorningSummaries(S).catch(() => {});
+  };
 
   const mark = (d: Dose, s: 'taken' | 'skipped' | null) => update(D => void markDose(D, today, d.key, s));
 
@@ -59,6 +73,16 @@ export default function Ilac() {
         <T v="h1">Rutin hatırlatıcı 🔔</T>
         <T v="lead">Başlık, saat ve tekrarı sen seç; vaktinde hatırlatırım.</T>
       </View>
+
+      {notificationsAvailable() && perm !== 'granted' && (
+        <Card style={{ backgroundColor: c.accentSoft }}>
+          <T v="bold">Bildirimler kapalı</T>
+          <T style={{ fontSize: 14 }}>
+            {perm === 'denied' ? 'Hatırlatıcıların gelmesi için telefonun ayarlarından Homezy bildirimlerini aç.' : 'Hatırlatıcıların gelmesi için bildirim izni ver.'}
+          </T>
+          <Btn label={perm === 'denied' ? 'Ayarları aç' : 'İzin ver'} kind="primary" onPress={askPermission} />
+        </Card>
+      )}
 
       {S.meds.length > 0 && (
         <Card style={{ backgroundColor: missed.length ? c.todaySoft : c.accentSoft }}>

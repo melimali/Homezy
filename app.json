@@ -3,7 +3,7 @@
     "name": "Homezy",
     "slug": "homezy",
     "scheme": "homezy",
-    "version": "1.0.5",
+    "version": "1.0.7",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -75,7 +75,7 @@
     },
     "android": {
       "package": "com.meikai.homezy",
-      "versionCode": 26,
+      "versionCode": 31,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
